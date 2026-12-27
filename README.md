@@ -5,6 +5,7 @@ Legt runs van GC en LC over elkaar of onder elkaar, meet de pieken en slaat een 
 *English: lays GC and LC runs over each other, measures the peaks and saves a figure for a report. Use the English button at the top right.*
 
 <!-- screenshots:start -->
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png"><img src="docs/screenshots/overview.png" alt="Het voorbeeld in Chromatogramviewer" width="1200"></picture>
 <!-- screenshots:end -->
 
 ## Gebruiken
