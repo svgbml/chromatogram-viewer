@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- CSP -->
+<title>Chromatogramviewer</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1 data-t="app"></h1>
+  <div class="row open">
+    <label class="file act"><span data-t="choose"></span><input type="file" id="files" multiple></label>
+    <label class="file"><span data-t="folder"></span><input type="file" id="folder" webkitdirectory multiple></label>
+    <button type="button" id="clear" data-t="clear"></button>
+  </div>
+  <div class="row">
+    <button type="button" id="help" data-t="help"></button>
+    <button type="button" id="lang"></button>
+  </div>
+</header>
+<div id="update" role="status" hidden>
+  <p id="updateText"></p>
+  <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+  <button type="button" id="updateLater" data-t="updateLater"></button>
+</div>
+<p id="status" role="status"></p>
+<ul id="errors" role="alert" hidden></ul>
+<main>
+  <section id="start">
+    <h2 data-t="startTitle"></h2>
+    <div id="formats" aria-hidden="true"></div>
+    <p data-t="startText"></p>
+    <div class="row"><button type="button" id="example" class="act" data-t="example"></button><span class="dim" data-t="privacy"></span></div>
+  </section>
+  <div id="work" hidden>
+    <section id="sheet">
+      <div class="tools">
+        <fieldset class="switch"><legend data-t="arrange"></legend>
+          <label><input type="radio" name="mode" value="overlay"><span data-t="overlay"></span></label><label><input type="radio" name="mode" value="stack"><span data-t="stack"></span></label></fieldset>
+        <label id="gapField" class="field"><span data-t="gap"></span><input type="range" id="gap" min="0" max="120" step="5"></label>
+        <fieldset class="switch"><legend data-t="scale"></legend>
+          <label><input type="radio" name="scale" value="raw"><span data-t="raw"></span></label><label><input type="radio" name="scale" value="pct"><span data-t="pct"></span></label></fieldset>
+        <fieldset class="pair"><legend data-t="timeRange"></legend><input type="text" inputmode="decimal" id="from"><span data-t="to"></span><input type="text" inputmode="decimal" id="until"></fieldset>
+        <fieldset class="pair"><legend data-t="heightRange"></legend><input type="text" inputmode="decimal" id="low"><span data-t="to"></span><input type="text" inputmode="decimal" id="high"></fieldset>
+        <button type="button" id="whole" data-t="whole"></button>
+        <button type="button" id="figure" class="act" data-t="figure"></button>
+      </div>
+      <p id="mixed" class="warn" data-t="mixed" hidden></p>
+      <div id="plot"><div id="chart"></div><div id="band" hidden></div><div id="tip" hidden></div></div>
+      <p id="under" class="dim"></p>
+    </section>
+    <section id="lines">
+      <h2 data-t="lines"></h2>
+      <div id="runs"></div>
+    </section>
+    <section id="peaks">
+      <div class="head"><h2 id="peaksTitle"></h2><button type="button" id="savePeaks" data-t="savePeaks"></button></div>
+      <div class="tools">
+        <label class="field"><span data-t="labels"></span><select id="labels"></select></label>
+        <label class="field"><span data-t="smallest"></span><input type="text" inputmode="decimal" id="smallest"></label>
+        <button type="button" id="share" data-t="share"></button>
+      </div>
+      <div class="scroll"><table>
+        <thead><tr><th data-t="inFigure"></th><th class="n" data-t="time"></th><th data-t="name"></th><th class="n" data-t="height"></th><th class="n" id="areaHead"></th><th class="n" data-t="areaPct"></th><th class="n" data-t="width"></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <p id="noPeaks" class="dim" data-t="noPeaks"></p>
+      <p class="dim" data-t="peaksNote"></p>
+    </section>
+  </div>
+</main>
+<div id="hint" hidden data-t="release"></div>
+<dialog id="export" aria-labelledby="exportTitle">
+  <h2 id="exportTitle" data-t="figure"></h2>
+  <div class="export">
+    <div id="preview"></div>
+    <div class="options">
+      <label class="field"><span data-t="figTitle"></span><input type="text" id="figTitle"></label>
+      <div class="row">
+        <label class="field short"><span data-t="figWidth"></span><input type="text" inputmode="decimal" id="figWidth"></label>
+        <label class="field short"><span data-t="figHeight"></span><input type="text" inputmode="decimal" id="figHeight"></label>
+        <label class="field short"><span data-t="figFont"></span><input type="text" inputmode="decimal" id="figFont"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="figLegend"><span data-t="figLegend"></span></label>
+      <label class="check"><input type="checkbox" id="figBw"><span data-t="figBw"></span></label>
+      <label class="check"><input type="checkbox" id="figGrid"><span data-t="figGrid"></span></label>
+      <div class="row"><button type="button" id="savePng" class="act" data-t="savePng"></button><button type="button" id="saveSvg" data-t="saveSvg"></button><button type="button" id="copyPng" data-t="copyPng"></button></div>
+      <p id="exportState" role="status"></p>
+    </div>
+  </div>
+  <form method="dialog"><button data-t="close"></button></form>
+</dialog>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" data-t="help"></h2>
+  <h3 data-t="useTitle"></h3><ul id="use"></ul>
+  <h3 data-t="filesTitle"></h3><ul id="kinds"></ul>
+  <h3 data-t="limitsTitle"></h3><ul id="limits"></ul>
+  <label class="field"><span data-t="theme"></span><select id="theme"></select></label>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="check"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <div class="row"><button type="button" id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div>
+    <p id="updateState" role="status"></p>
+  </div>
+  <form method="dialog"><button class="act" data-t="close"></button></form>
+</dialog>
+<script src="tool.js"></script>
+<script src="kit-text.js"></script>
+<script src="kit.js"></script>
+<script src="read.js"></script>
+<script src="calc.js"></script>
+<script src="figure.js"></script>
+<script src="example.js"></script>
+<script src="text.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
