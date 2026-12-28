@@ -49,11 +49,13 @@ function addRun(run) {
 }
 function addSlice(run, spectra, at, margin) {
   const s = Read.slice(spectra, at, margin);
-  return addLine(run, { name: spectra.kind === 'uv' ? `${Number(s.at.toFixed(1))} nm` : `m/z ${Number(at.toFixed(4))}`, unit: spectra.kind === 'uv' ? spectra.unit : '', t: s.t, y: s.y });
+  const line = addLine(run, { name: spectra.kind === 'uv' ? `${Number(s.at.toFixed(1))} nm` : `m/z ${Number(at.toFixed(4))}`, unit: spectra.kind === 'uv' ? spectra.unit : '', t: s.t, y: s.y });
+  line.slice = { kind: spectra.kind, at, margin }; // so that the calibration can take the same slice from other runs
+  return line;
 }
 const pause = () => new Promise((r) => { setTimeout(r); });
 async function open(list, fromFolder = false) {
-  if (exampleOpen) { runs.length = lines.length = 0; chosen = null; range = low = high = null; exampleOpen = false; }
+  if (exampleOpen) { runs.length = lines.length = 0; chosen = null; range = low = high = null; exampleOpen = false; forgetCal(); }
   errors = [];
   const before = runs.length, together = new Map();
   for (const file of list) {
@@ -166,14 +168,14 @@ function renderRuns() {
     if (run.note) box.append(el('div', { className: 'more' }, el('span', { className: 'warn' }, t(run.note)), el('button', { type: 'button', className: 'small', onclick: () => {
       const f = run.note === 'guessSeconds' ? 60 : 1 / 60, times = new Set([...mine.map((l) => l.t), ...run.spectra.map((s) => s.t)]);
       for (const a of times) for (let i = 0; i < a.length; i++) a[i] *= f;
-      for (const l of mine) { l.key = null; l.given = l.given.map((g) => ({ ...g, t: g.t * f })); l.removed = []; }
+      for (const l of mine) { l.key = l.wholeKey = null; l.given = l.given.map((g) => ({ ...g, t: g.t * f })); l.removed = []; }
       run.note = run.note === 'guessSeconds' ? 'guessMinutes' : 'guessSeconds'; range = null; render();
     } }, t('swapUnit'))));
     for (const l of on) {
       const name = el('input', { type: 'text', value: l.label, placeholder: label(l), oninput: (e) => { l.label = e.target.value.trim(); draw(); renderTitle(); } });
       name.setAttribute('aria-label', t('lineName'));
-      const shift = el('input', { type: 'text', inputMode: 'decimal', className: 'shift', value: plainNumber(l.shift), onchange: (e) => { l.shift = decimal(e.target.value) ?? 0; e.target.value = plainNumber(l.shift); draw(); renderPeaks(); },
-        onkeydown: (e) => { const d = { ArrowUp: 0.01, ArrowDown: -0.01 }[e.key]; if (d) { e.preventDefault(); l.shift = Math.round(((decimal(e.target.value) ?? 0) + d) * 1000) / 1000; e.target.value = plainNumber(l.shift); draw(); renderPeaks(); } } });
+      const shift = el('input', { type: 'text', inputMode: 'decimal', className: 'shift', value: plainNumber(l.shift), onchange: (e) => { l.shift = decimal(e.target.value) ?? 0; e.target.value = plainNumber(l.shift); draw(); renderPeaks(); if (cal.on) renderCal(); },
+        onkeydown: (e) => { const d = { ArrowUp: 0.01, ArrowDown: -0.01 }[e.key]; if (d) { e.preventDefault(); l.shift = Math.round(((decimal(e.target.value) ?? 0) + d) * 1000) / 1000; e.target.value = plainNumber(l.shift); draw(); renderPeaks(); if (cal.on) renderCal(); } } });
       shift.setAttribute('aria-label', t('shiftLabel', { name: label(l) }));
       const check = el('input', { type: 'checkbox', checked: true, onchange: () => { turn(l, false); render(); } });
       check.setAttribute('aria-label', t('showLine', { name: label(l) }));
@@ -205,12 +207,16 @@ function renderPeaks() {
   $('rows').replaceChildren(...list.map((p) => {
     const at = fixed(p.t, 3), check = el('input', { type: 'checkbox', checked: !p.out, onchange: () => { flip(chosen, p); } });
     check.setAttribute('aria-label', t('peakShow', { t: at }));
-    const name = el('input', { type: 'text', value: p.name, oninput: (e) => { rename(chosen, p, e.target.value.trim()); draw(); $('share').disabled = !peaksOf(chosen).some((q) => q.name) || shown().length < 2; } });
+    const name = el('input', { type: 'text', value: p.name, oninput: (e) => { rename(chosen, p, e.target.value.trim()); draw(); if (cal.on) calSoon(); $('share').disabled = !peaksOf(chosen).some((q) => q.name) || shown().length < 2; } });
     name.setAttribute('aria-label', t('peakName', { t: at }));
     return el('tr', { className: p.out ? 'out' : '' }, el('td', {}, check), el('td', { className: 'n' }, at), el('td', {}, name), ...[amount(p.height), amount(p.area), p.out ? '' : fixed(p.area / sum * 100, 1), fixed(p.width, 3)].map((s) => el('td', { className: 'n' }, s)));
   }));
 }
-function rename(line, p, name) { line.given = line.given.filter((g) => !near([g], p)); if (name) line.given.push({ t: p.t, name }); }
+function rename(line, p, name) {
+  line.given = line.given.filter((g) => !near([g], p)); if (name) line.given.push({ t: p.t, name });
+  const g = cal.targets.find((q) => q.signal === short(line.name) && Math.abs(q.t - p.t - line.shift) <= cal.margin);
+  if (g) g.name = name;
+}
 function flip(line, p) {
   const back = near(line.removed, p) !== undefined;
   line.removed = back ? line.removed.filter((r) => !near([r], p)) : [...line.removed, p.t];
@@ -232,7 +238,7 @@ function render() { // called at the start and after every larger change; also b
   $('gapField').hidden = look.mode !== 'stack';
   $('labels').replaceChildren(...['best', 'time', 'name', 'both', 'none'].map((k) => el('option', { value: k, selected: k === look.labels }, t('label_' + k))));
   $('smallest').value = plainNumber(look.smallest);
-  draw(); renderRuns(); renderPeaks();
+  draw(); renderRuns(); renderPeaks(); renderCal();
   if ($('export').open) preview();
 }
 function renderStart() {
@@ -255,7 +261,7 @@ $('low').onchange = $('high').onchange = () => { low = decimal($('low').value); 
 const reset = () => { range = low = high = null; draw(); renderPeaks(); };
 $('whole').onclick = reset;
 $('labels').onchange = () => { look.labels = $('labels').value; draw(); };
-$('smallest').onchange = () => { look.smallest = Math.min(100, Math.max(0, decimal($('smallest').value) ?? 1)); $('smallest').value = plainNumber(look.smallest); draw(); renderPeaks(); };
+$('smallest').onchange = () => { look.smallest = Math.min(100, Math.max(0, decimal($('smallest').value) ?? 1)); $('smallest').value = plainNumber(look.smallest); draw(); renderPeaks(); if (cal.on) renderCal(); };
 $('share').onclick = () => {
   const margin = 0.05, named = peaksOf(chosen).filter((p) => p.name && !p.out);
   let n = 0;
@@ -317,27 +323,31 @@ $('plot').onpointerup = (e) => {
   if (hit) { const l = on[hit.s.trace], p = peaksOf(l).find((q) => q.t === hit.s.id); if (p) flip(l, p); }
 };
 $('plot').ondblclick = reset;
-new ResizeObserver(() => { if (runs.length) draw(); else renderStart(); }).observe($('plot').parentElement.parentElement.parentElement);
+new ResizeObserver(() => { if (!runs.length) return renderStart(); draw(); if (cal.on && !$('calRows').contains(document.activeElement)) renderCal(); }).observe($('plot').parentElement.parentElement.parentElement);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => render());
 
 // ---------- the figure for the report ----------
 const CM = 96 / 2.54;
+let subject = 'runs'; // or 'curve'
 function figureSvg() {
-  const W = fig.width * CM, H = fig.height * CM;
-  return Figure.draw(traces(false), view(), { W: Math.round(W * 10) / 10, H: Math.round(H * 10) / 10, size: [`${fig.width}cm`, `${fig.height}cm`], font: fig.font * 96 / 72, line: 1.2, ink: '#191919', dim: '#444', rule: '#ddd', surface: '#fff', colors: Figure.LIGHT, bw: fig.bw, grid: fig.grid, legend: fig.legend, title: fig.title, family: 'Arial, Helvetica, sans-serif', fine: 3, id: 'Figure', ...words() });
+  const W = fig.width * CM, H = fig.height * CM, o = { W: Math.round(W * 10) / 10, H: Math.round(H * 10) / 10, size: [`${fig.width}cm`, `${fig.height}cm`], font: fig.font * 96 / 72, line: 1.2, ink: '#191919', dim: '#444', rule: '#ddd', surface: '#fff', colors: Figure.LIGHT, bw: fig.bw, grid: fig.grid, legend: fig.legend, title: fig.title, family: 'Arial, Helvetica, sans-serif', fine: 3, id: 'Figure' };
+  return subject === 'curve' ? curveSvg(calibrate(), o) : Figure.draw(traces(false), view(), { ...o, ...words() });
 }
 function preview() {
   const { svg, hidden } = figureSvg();
   $('preview').innerHTML = svg;
   $('exportState').textContent = hidden ? t('hiddenLabels', { n: hidden }) : '';
 }
-$('figure').onclick = () => {
+function openExport(what) {
+  subject = what;
+  $('figLegendText').textContent = t(what === 'curve' ? 'figEquation' : 'figLegend');
   for (const [id, k] of [['figWidth', 'width'], ['figHeight', 'height'], ['figFont', 'font']]) $(id).value = plainNumber(fig[k]);
   $('figTitle').value = fig.title; $('figLegend').checked = fig.legend; $('figBw').checked = fig.bw; $('figGrid').checked = fig.grid;
   preview();
   $('copyPng').hidden = !(navigator.clipboard?.write && globalThis.ClipboardItem);
   $('export').showModal();
-};
+}
+$('figure').onclick = () => openExport('runs');
 const keep = () => { const { title, ...rest } = fig; remember('figure', rest); preview(); }; // a title can be private, so it is not stored
 $('figTitle').oninput = () => { fig.title = $('figTitle').value.trim(); preview(); };
 for (const [id, k, min, max] of [['figWidth', 'width', 6, 60], ['figHeight', 'height', 4, 60], ['figFont', 'font', 5, 30]]) $(id).onchange = () => { fig[k] = Math.min(max, Math.max(min, decimal($(id).value) ?? fig[k])); $(id).value = plainNumber(fig[k]); keep(); };
@@ -351,10 +361,8 @@ async function png() {
   return new Blob([Figure.pngSize(new Uint8Array(await blob.arrayBuffer()), dpi)], { type: 'image/png' });
 }
 const done = (name) => { $('exportState').textContent = t('saved', { name }); };
-$('savePng').onclick = async () => { const name = `${t('outFigure')}.png`; download(name, await png(), 'image/png'); done(name); };
-$('saveSvg').onclick = () => { const name = `${t('outFigure')}.svg`; download(name, figureSvg().svg, 'image/svg+xml'); done(name); };
+$('savePng').onclick = async () => { const name = `${t(subject === 'curve' ? 'outCurve' : 'outFigure')}.png`; download(name, await png(), 'image/png'); done(name); };
+$('saveSvg').onclick = () => { const name = `${t(subject === 'curve' ? 'outCurve' : 'outFigure')}.svg`; download(name, figureSvg().svg, 'image/svg+xml'); done(name); };
 $('copyPng').onclick = async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': png() })]); $('exportState').textContent = t('copied'); } catch { $('exportState').textContent = t('copyFail'); } };
 
 $('example').onclick = () => { for (const r of Example.runs(lang)) { r.spectra = []; addRun(r); } exampleOpen = true; message = ['exampleOpen']; look.mode = 'stack'; range = { from: 2.5, to: 13 }; render(); };
-start();
-$('theme').addEventListener('change', render); // after kit.js has set the theme
