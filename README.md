@@ -6,6 +6,8 @@ Legt runs van GC en LC over elkaar of onder elkaar, meet de pieken en slaat een 
 
 <!-- screenshots:start -->
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png"><img src="docs/screenshots/overview.png" alt="Het voorbeeld in Chromatogramviewer" width="1200"></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/calibration-dark.png"><img src="docs/screenshots/calibration.png" alt="De ijklijn met standaarden en monsters" width="1400"></picture>
 <!-- screenshots:end -->
 
 ## Gebruiken
