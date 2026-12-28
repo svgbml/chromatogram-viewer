@@ -112,6 +112,36 @@ const Figure = (() => {
     return { svg, hidden, spots, left, right, top, bottom, lo, hi, toTime: (x) => view.from + (x - left) / (right - left) * (view.to - view.from), toValue: (y) => lo + (bottom - y) / (bottom - top) * (hi - lo), X, valueY: (k, v) => Y(h.moved[k].at(v)) };
   }
 
+  // The calibration curve. points: [{ x, y }] the standards; samples: [{ x, y }] read from the line; fit: { a, b }; about: lines of text in the corner.
+  function curve(points, samples, fit, o) {
+    const f = o.font, out = [], all = [...points, ...samples], top = f * (o.title ? 3 : 1.2), bottom = o.H - f * 3.6;
+    const text = (x, y, s, more = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" ${more}>${esc(s)}</text>`;
+    const xEnd = Math.max(...all.map((p) => p.x)) * 1.06, yMax = Math.max(...all.map((p) => p.y), fit.a + fit.b * xEnd), yMin = Math.min(0, fit.a, ...all.map((p) => p.y)), yEnd = yMax + (yMax - yMin) * 0.04;
+    const yt = Calc.ticks(yMin, yEnd, Math.max(3, (bottom - top) / (f * 4))), power = Math.max(Math.abs(yEnd), Math.abs(yMin)) >= 1e5 ? Math.floor(Math.log10(yEnd)) : 0, unit = 10 ** power, d = digits(yt.step / unit);
+    const marks = yt.at.map((v) => o.number(v / unit, d)), left = f * 2.6 + Math.max(...marks.map((m) => wide(m, f))), right = o.W - f * 1.2;
+    const X = (v) => left + v / xEnd * (right - left), Y = (v) => bottom - (v - yMin) / (yEnd - yMin) * (bottom - top), xt = Calc.ticks(0, xEnd, Math.max(3, (right - left) / (f * 6))), dx = digits(xt.step);
+    const main = o.bw ? o.ink : o.colors[0], other = o.bw ? o.ink : o.colors[1];
+    out.push(`<rect width="${o.W}" height="${o.H}" fill="${o.surface}"/>`);
+    if (o.title) out.push(text(o.W / 2, f * 1.8, cut(o.title, o.W - f * 2, f * 1.15), `text-anchor="middle" font-weight="700" font-size="${(f * 1.15).toFixed(1)}" fill="${o.ink}"`));
+    if (o.grid) for (const v of yt.at) out.push(`<path d="M${left.toFixed(1)} ${Y(v).toFixed(1)}H${right.toFixed(1)}" stroke="${o.rule}"/>`);
+    out.push(`<path d="M${left.toFixed(1)} ${top.toFixed(1)}V${bottom.toFixed(1)}H${right.toFixed(1)}" fill="none" stroke="${o.dim}"/>`);
+    yt.at.forEach((v, i) => out.push(`<path d="M${(left - f * 0.35).toFixed(1)} ${Y(v).toFixed(1)}H${left.toFixed(1)}" stroke="${o.dim}"/>`, text(left - f * 0.6, Y(v) + f * 0.35, marks[i], `text-anchor="end" fill="${o.dim}"`)));
+    for (const v of xt.at) out.push(`<path d="M${X(v).toFixed(1)} ${bottom.toFixed(1)}v${(f * 0.35).toFixed(1)}" stroke="${o.dim}"/>`, text(X(v), bottom + f * 1.45, o.number(v, dx), `text-anchor="middle" fill="${o.dim}"`));
+    out.push(text((left + right) / 2, o.H - f * 0.7, o.xTitle, `text-anchor="middle" fill="${o.ink}"`), text(0, 0, o.yTitle + (power ? ` × 10${[...String(power)].map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join('')}` : ''), `text-anchor="middle" fill="${o.ink}" transform="translate(${f.toFixed(1)} ${((top + bottom) / 2).toFixed(1)}) rotate(-90)"`));
+    for (const p of samples) if (p.x > 0) out.push(`<path d="M${left.toFixed(1)} ${Y(p.y).toFixed(1)}H${X(p.x).toFixed(1)}V${bottom.toFixed(1)}" fill="none" stroke="${other}" stroke-width="1" stroke-dasharray="3 3"/>`);
+    out.push(`<path d="M${X(0).toFixed(1)} ${Y(fit.a).toFixed(1)}L${X(xEnd).toFixed(1)} ${Y(fit.a + fit.b * xEnd).toFixed(1)}" stroke="${main}" stroke-width="${o.line}" fill="none"/>`);
+    const r = f * 0.36;
+    for (const p of points) out.push(`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${r.toFixed(1)}" fill="${main}" stroke="${o.surface}"/>`);
+    for (const p of samples) if (p.x >= 0) out.push(`<path d="M${X(p.x).toFixed(1)} ${(Y(p.y) - r * 1.35).toFixed(1)}l${(r * 1.35).toFixed(1)} ${(r * 1.35).toFixed(1)}l${(-r * 1.35).toFixed(1)} ${(r * 1.35).toFixed(1)}l${(-r * 1.35).toFixed(1)} ${(-r * 1.35).toFixed(1)}z" fill="${o.surface}" stroke="${other}" stroke-width="1.6"/>`);
+    let y = top + f * 1.1;
+    if (o.legend) {
+      for (const line of o.about) { out.push(text(left + f, y, line, `fill="${o.ink}"`)); y += f * 1.5; }
+      out.push(`<circle cx="${(left + f * 1.4).toFixed(1)}" cy="${(y - f * 0.35).toFixed(1)}" r="${r.toFixed(1)}" fill="${main}"/>`, text(left + f * 2.3, y, o.names[0], `fill="${o.ink}"`));
+      if (samples.length) { y += f * 1.5; out.push(`<path d="M${(left + f * 1.4).toFixed(1)} ${(y - f * 0.35 - r * 1.35).toFixed(1)}l${(r * 1.35).toFixed(1)} ${(r * 1.35).toFixed(1)}l${(-r * 1.35).toFixed(1)} ${(r * 1.35).toFixed(1)}l${(-r * 1.35).toFixed(1)} ${(-r * 1.35).toFixed(1)}z" fill="${o.surface}" stroke="${other}" stroke-width="1.6"/>`, text(left + f * 2.3, y, o.names[1], `fill="${o.ink}"`)); }
+    }
+    return { svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${o.W} ${o.H}" width="${o.size?.[0] ?? o.W}" height="${o.size?.[1] ?? o.H}" font-family="${esc(o.family)}" font-size="${f}" role="img" aria-label="${esc(o.alt ?? '')}">${out.join('')}</svg>`, hidden: 0 };
+  }
+
   // Tells Word and other programs how many centimetres wide the picture is.
   function pngSize(bytes, dpi) {
     const chunk = new Uint8Array(21), d = new DataView(chunk.buffer), perMeter = Math.round(dpi / 0.0254);
@@ -123,6 +153,6 @@ const Figure = (() => {
     out.set(bytes.subarray(0, 33)); out.set(chunk, 33); out.set(bytes.subarray(33), 54);
     return out;
   }
-  return { draw, pngSize, pen, LIGHT, DARK };
+  return { draw, curve, pngSize, pen, LIGHT, DARK };
 })();
 globalThis.Figure = Figure;

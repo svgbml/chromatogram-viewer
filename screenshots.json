@@ -3,6 +3,7 @@
   "page": "dist/Chromatogram-Viewer.html",
   "dark": true,
   "shots": [
-    { "name": "overview", "alt": "Het voorbeeld in Chromatogramviewer", "steps": [{ "click": "#example" }] }
+    { "name": "overview", "alt": "Het voorbeeld in Chromatogramviewer", "steps": [{ "click": "#example" }] },
+    { "name": "calibration", "alt": "De ijklijn met standaarden en monsters", "steps": [{ "click": "#exampleCal" }, { "run": "document.getElementById('cal').scrollIntoView()" }], "width": 1400, "height": 640 }
   ]
 }

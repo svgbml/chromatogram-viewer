@@ -33,7 +33,7 @@
     <h2 data-t="startTitle"></h2>
     <div id="formats" aria-hidden="true"></div>
     <p data-t="startText"></p>
-    <div class="row"><button type="button" id="example" class="act" data-t="example"></button><span class="dim" data-t="privacy"></span></div>
+    <div class="row"><button type="button" id="example" class="act" data-t="example"></button><button type="button" id="exampleCal" data-t="exampleCal"></button><span class="dim" data-t="privacy"></span></div>
   </section>
   <div id="work" hidden>
     <section id="sheet">
@@ -70,6 +70,35 @@
       <p id="noPeaks" class="dim" data-t="noPeaks"></p>
       <p class="dim" data-t="peaksNote"></p>
     </section>
+    <section id="cal">
+      <div class="head"><h2 data-t="cal"></h2><button type="button" id="calSave" data-t="calSave"></button></div>
+      <p id="calIntro" class="dim" data-t="calIntro"></p>
+      <button type="button" id="calOpen" data-t="calOpen"></button>
+      <div id="calWork">
+        <div class="tools">
+          <label class="field"><span data-t="calTarget"></span><select id="calTarget"></select></label>
+          <label class="field"><span data-t="calInternal"></span><select id="calInternal"></select></label>
+          <label class="field"><span data-t="calBy"></span><select id="calBy"></select></label>
+          <label class="field"><span data-t="calWeight"></span><select id="calWeight"></select></label>
+          <label class="field tight"><span data-t="calUnit"></span><input type="text" id="calUnit"></label>
+          <label class="field tight"><span data-t="calMargin"></span><input type="text" inputmode="decimal" id="calMargin"></label>
+        </div>
+        <p id="calEmpty" class="dim" data-t="calEmpty"></p>
+        <div id="calBody">
+          <div>
+            <div class="scroll"><table><thead><tr id="calHead"></tr></thead><tbody id="calRows"></tbody></table></div>
+            <ul id="calGroups"></ul>
+            <p class="dim" data-t="calHint"></p>
+          </div>
+          <div>
+            <ul id="calNotes" class="warn"></ul>
+            <div id="calChart"></div>
+            <ul id="calLine" class="dim"></ul>
+            <button type="button" id="calFigure" data-t="calFigure"></button>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 </main>
 <div id="hint" hidden data-t="release"></div>
@@ -84,7 +113,7 @@
         <label class="field short"><span data-t="figHeight"></span><input type="text" inputmode="decimal" id="figHeight"></label>
         <label class="field short"><span data-t="figFont"></span><input type="text" inputmode="decimal" id="figFont"></label>
       </div>
-      <label class="check"><input type="checkbox" id="figLegend"><span data-t="figLegend"></span></label>
+      <label class="check"><input type="checkbox" id="figLegend"><span id="figLegendText"></span></label>
       <label class="check"><input type="checkbox" id="figBw"><span data-t="figBw"></span></label>
       <label class="check"><input type="checkbox" id="figGrid"><span data-t="figGrid"></span></label>
       <div class="row"><button type="button" id="savePng" class="act" data-t="savePng"></button><button type="button" id="saveSvg" data-t="saveSvg"></button><button type="button" id="copyPng" data-t="copyPng"></button></div>
@@ -117,5 +146,7 @@
 <script src="example.js"></script>
 <script src="text.js"></script>
 <script src="app.js"></script>
+<script src="cal.js"></script>
+<script src="begin.js"></script>
 </body>
 </html>

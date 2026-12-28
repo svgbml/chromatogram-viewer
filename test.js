@@ -183,6 +183,34 @@ test('axis numbers are round, and thinning a long run keeps its highest point', 
   assert.ok(kept.length <= 220);
   assert.equal(Math.max(...kept.map((i) => y[i])), Math.max(...y));
 });
+test('calibration line: the published results of the R package chemCal, with and without weights', () => {
+  const x = [0, 10, 20, 30, 40, 50], six = (v) => Number(v.toPrecision(7));
+  const one = Calc.fit(x, [4, 21.2, 44.6, 61.8, 78, 105.2]), all = (p) => [p.x, p.se, p.half].map(six);
+  assert.deepEqual(all(Calc.predict(one, 15)), [6.09381, 1.767278, 4.906751]);
+  assert.deepEqual(all(Calc.predict(one, 90)), [43.93983, 1.767747, 4.908053]);
+  assert.deepEqual(all(Calc.predict(one, 90, 5)), [43.93983, 1.141204, 3.168489]);
+  const groups = [[4, 3, 4, 5, 4], [22, 20, 21, 22, 21], [44, 46, 45, 44, 44], [60, 63, 60, 63, 63], [75, 81, 79, 78, 77], [104, 109, 107, 101, 105]], mean = (a) => a.reduce((p, q) => p + q) / a.length;
+  const weights = groups.map((g) => { const m = mean(g), s = Number(Math.sqrt(g.reduce((p, v) => p + (v - m) ** 2, 0) / 4).toFixed(2)); return Number((1 / s ** 2).toFixed(3)); });
+  const weighted = Calc.fit(x, groups.map(mean), weights);
+  assert.deepEqual(all(Calc.predict(weighted, 15, 1, 1.67)), [5.865367, 0.8926109, 2.478285]);
+  assert.deepEqual(all(Calc.predict(weighted, 90, 1, 0.145)), [44.06025, 2.829162, 7.855012]);
+  assert.deepEqual([1, 2, 3, 5, 10, 30].map((n) => Number(Calc.student(n).toFixed(3))), [12.706, 4.303, 3.182, 2.571, 2.228, 2.042]);
+  assert.equal(Calc.fit([1, 1, 1], [1, 2, 3]), null);
+});
+test('calibration example: from the curve back to the invented amounts, better with the internal standard', () => {
+  const { runs: list, conc, dilution, target, internal } = Example.calibration('nl');
+  const areas = (g) => list.map((r) => Calc.peakAt(r.signals[0].t, r.signals[0].y, g.t, 0.05, 1).area), a = areas(target), b = areas(internal);
+  const off = (y) => { const f = Calc.fit(conc, y.slice(0, 5)); return [7.3, 3.1].map((c, i) => Math.abs(Calc.predict(f, y[5 + i]).x / c - 1)); };
+  const plain = off(a), ratio = off(a.map((v, i) => v / b[i]));
+  assert.deepEqual(dilution, [1, 5]);
+  assert.ok(Math.max(...ratio) < 0.02 && Math.max(...plain) > 0.03, JSON.stringify({ plain, ratio }));
+});
+test('a small peak next to a very high one is still found, and only near the right time', () => {
+  const { t, y } = line([[2, 10000, 0.03], [5, 20, 0.03]]);
+  assert.equal(Calc.peaks(t, y).length, 1);
+  assert.ok(share(Calc.peakAt(t, y, 5.02, 0.05, 1).height, 20) < 0.01);
+  assert.equal(Calc.peakAt(t, y, 5.2, 0.05, 1), null);
+});
 test('figure: names are escaped, a click finds the time, and PNG carries its size', () => {
   const { t, y } = line([[5, 100, 0.05]]);
   const f = Figure.draw([{ t, y, shift: 0, slot: 0, name: '<b>&"', peaks: [{ t: 5, top: 100, label: '<i>', base: null, id: 0 }] }], { from: 0, to: 10, low: null, high: null, mode: 'overlay', gap: 100, scale: 'raw' },
@@ -214,13 +242,13 @@ test('Dutch and English have the same texts, and every text that is used exists'
       assert.equal(Array.isArray(T.nl[k]) && T.nl[k].length, Array.isArray(T.en[k]) && T.en[k].length, k);
     }
   }
-  const source = read('index.html') + read('app.js') + read('kit.js');
+  const source = read('index.html') + read('app.js') + read('cal.js') + read('kit.js');
   for (const [, k] of source.matchAll(/(?:data-t="|\bt\(')(\w+)["']/g)) if (!k.endsWith('_')) assert.ok(k in TEXT.nl || k in KIT_TEXT.nl, k);
 });
 
 test('every element that the code asks for is on the page', () => {
   const html = read('index.html');
-  for (const [, id] of (read('app.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+  for (const [, id] of (read('app.js') + read('cal.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
 });
 
 test('the build is one file that loads nothing from elsewhere', () => {

@@ -131,5 +131,39 @@ const Calc = {
     }
     return out;
   },
+  // The peak nearest to a known time, looked for in the whole run, so that zooming in does not change a result.
+  // A peak that is too small next to the highest one of the run gets a second chance among its neighbours.
+  peakAt(t, y, at, margin, smallest, all = Calc.peaks(t, y, { smallest })) {
+    const nearest = (list) => list.filter((p) => Math.abs(p.t - at) <= margin).sort((p, q) => Math.abs(p.t - at) - Math.abs(q.t - at))[0] ?? null;
+    return nearest(all) ?? nearest(Calc.peaks(t, y, { from: at - 10 * margin, to: at + 10 * margin, smallest }));
+  },
+
+  // ---------- calibration ----------
+  // Least squares line y = a + b x with a weight per point.
+  fit(x, y, w = x.map(() => 1)) {
+    const n = x.length, sum = (f) => x.reduce((s, _, i) => s + f(i), 0), W = sum((i) => w[i]), mx = sum((i) => w[i] * x[i]) / W, my = sum((i) => w[i] * y[i]) / W;
+    const sxx = sum((i) => w[i] * (x[i] - mx) ** 2), sxy = sum((i) => w[i] * (x[i] - mx) * (y[i] - my)), syy = sum((i) => w[i] * (y[i] - my) ** 2);
+    if (n < 3 || !(sxx > 0)) return null;
+    const b = sxy / sxx, a = my - b * mx, rest = sum((i) => w[i] * (y[i] - a - b * x[i]) ** 2);
+    return { a, b, n, W, my, sxx, r2: syy > 0 ? 1 - rest / syy : 1, s: Math.sqrt(rest / (n - 2)) };
+  },
+  // The concentration that belongs to the mean signal of m injections, with its standard error and 95% interval.
+  // ws is the weight that a standard with this concentration would have had.
+  predict(f, y, m = 1, ws = 1) {
+    const x = (y - f.a) / f.b, se = f.s / Math.abs(f.b) * Math.sqrt(1 / (ws * m) + 1 / f.W + (y - f.my) ** 2 / (f.b ** 2 * f.sxx));
+    return { x, se, half: Calc.student(f.n - 2) * se };
+  },
+  // Two-sided 95% value of Student's t for a whole number of degrees of freedom.
+  student(df) {
+    const inside = (t) => { // chance between -t and t (Abramowitz and Stegun 26.7.3 and 26.7.4)
+      const angle = Math.atan(t / Math.sqrt(df)), c = Math.cos(angle) ** 2, odd = df % 2;
+      let term = odd ? Math.cos(angle) : 1, sum = df === 1 ? 0 : term;
+      for (let k = odd ? 3 : 2; k <= df - 2; k += 2) { term *= c * (k - 1) / k; sum += term; }
+      return odd ? 2 / Math.PI * (angle + Math.sin(angle) * sum) : Math.sin(angle) * sum;
+    };
+    let lo = 0, hi = 13;
+    for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (inside(mid) < 0.95) lo = mid; else hi = mid; }
+    return hi;
+  },
 };
 globalThis.Calc = Calc;
