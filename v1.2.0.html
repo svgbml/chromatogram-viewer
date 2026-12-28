@@ -1,0 +1,2039 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://raw.githubusercontent.com/svgbml/chromatogram-viewer/program/; form-action 'none'; base-uri 'none'">
+<title>Chromatogramviewer</title>
+<link rel="icon" href="data:,">
+<style>
+/* The chart is a sheet of recorder paper on a grey instrument; everything around it stays quiet. Violet is the recorder's pen. */
+:root { color-scheme:light dark;
+  --case:light-dark(#e3e8e7,#171c1c); --panel:light-dark(#f4f6f6,#202727); --paper:light-dark(#fff,#191919);
+  --ink:light-dark(#18211f,#e9eeec); --dim:light-dark(#55625f,#a5b2af); --rule:light-dark(#c3ccca,#3c4846); --mist:light-dark(#d7dedc,#2c3534);
+  --pen:light-dark(#5335bd,#b3a4f7); --pen-2:light-dark(#40269b,#cabffb); --pen-ink:light-dark(#fff,#1c133f);
+  --warn:light-dark(#8a3b00,#f5b483); --warn-wash:light-dark(#fbe6d6,#3d2716);
+  --head:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif }
+:root[data-theme=light] { color-scheme:light }
+:root[data-theme=dark] { color-scheme:dark }
+* { box-sizing:border-box }
+body { margin:0; color:var(--ink); background:var(--case); font:15px/1.45 "Segoe UI",system-ui,sans-serif }
+[hidden] { display:none !important }
+h1, h2, h3 { font-family:var(--head); margin:0; line-height:1.2; font-weight:650; overflow-wrap:anywhere }
+h1 { font-size:1.2rem }
+h2 { font-size:1.15rem }
+h3 { font-size:1rem; margin:1.1rem 0 .3rem }
+p { margin:0; max-width:75ch }
+a { color:var(--pen) }
+button, .file, select, input[type=text] { font:inherit; min-height:36px; padding:.25rem .75rem; border:1px solid var(--rule); border-radius:5px; background:var(--panel); color:var(--ink) }
+button, .file, select { cursor:pointer }
+button:hover, .file:hover { border-color:var(--pen); background:var(--mist) }
+button:disabled { color:var(--dim); cursor:not-allowed; border-style:dashed; background:none }
+.act { background:var(--pen); border-color:var(--pen); color:var(--pen-ink); font-weight:600 }
+.act:hover { background:var(--pen-2) }
+:focus-visible, .file:focus-within { outline:3px solid light-dark(#e07800,#ffb14d); outline-offset:2px }
+.file { position:relative; display:inline-flex; align-items:center }
+.file input { position:absolute; opacity:0; width:1px; height:1px }
+.row { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center }
+.dim { color:var(--dim) }
+.warn { color:var(--warn) }
+.check { display:flex; gap:.5rem; align-items:center; min-height:32px; cursor:pointer }
+input[type=checkbox], input[type=radio], input[type=range] { accent-color:var(--pen) }
+input[type=checkbox] { width:1.1rem; height:1.1rem; margin:0; flex:none }
+.field { display:grid; gap:.15rem; min-width:0 }
+.field > span, legend { font-size:.86rem; color:var(--dim); padding:0 }
+fieldset { border:0; margin:0; padding:0; min-width:0 }
+
+header { display:flex; flex-wrap:wrap; gap:.5rem 1.25rem; align-items:center; padding:.6rem 1rem }
+header .open { flex:1 }
+#update { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; padding:.5rem 1rem; background:var(--warn-wash) }
+#update p { flex:1 1 18rem }
+#status:not(:empty) { padding:0 1rem .5rem }
+#errors { margin:0 1rem .6rem; padding:.6rem 1rem .6rem 2rem; background:var(--warn-wash); color:var(--warn); border-radius:5px; max-height:11rem; overflow:auto }
+
+#start { background:var(--paper); padding:clamp(1.5rem,4vw,3.5rem) 0; display:grid; gap:1.25rem }
+#start > :not(#formats) { margin-inline:clamp(1rem,5vw,4.5rem) }
+#start h2 { font-size:clamp(1.7rem,3.6vw,2.9rem); letter-spacing:-.015em; max-width:22ch; line-height:1.1 }
+#start p { font-size:1.08rem; max-width:62ch }
+#formats svg { display:block; width:100%; height:auto; font-weight:600 }
+
+#work { display:grid; gap:0 1.5rem; padding:0 1rem 1.5rem }
+#work section { min-width:0 }
+.tools { display:flex; flex-wrap:wrap; gap:.6rem .9rem; align-items:end; padding:.2rem 0 .7rem }
+.switch { display:block }
+.switch label { display:inline-block; cursor:pointer; position:relative }
+.switch input { position:absolute; opacity:0 }
+.switch span { display:inline-block; min-height:36px; padding:.4rem .75rem; border:1px solid var(--rule); background:var(--panel) }
+.switch label:first-of-type span { border-radius:5px 0 0 5px }
+.switch label:last-of-type span { border-radius:0 5px 5px 0; border-left:0 }
+.switch input:checked + span { background:var(--ink); color:var(--case); border-color:var(--ink) }
+.switch input:focus-visible + span { outline:3px solid light-dark(#e07800,#ffb14d); outline-offset:2px; position:relative; z-index:1 }
+.pair input { width:4.2rem; padding-inline:.5rem; text-align:right; font-variant-numeric:tabular-nums }
+.pair span { margin:0 .3rem; color:var(--dim) }
+#gap { width:6rem; height:36px; margin:0 }
+#figure { margin-left:auto }
+#mixed { padding-bottom:.5rem }
+#plot { position:relative; background:var(--paper); border-radius:3px; height:clamp(18rem,56vh,46rem); box-shadow:0 0 0 1px var(--rule); touch-action:pan-y; user-select:none; cursor:crosshair; overflow:hidden }
+#chart svg { display:block }
+#band { position:absolute; background:color-mix(in srgb,var(--pen) 18%,transparent); border:1px solid var(--pen); pointer-events:none }
+#tip { position:absolute; top:0; bottom:0; width:0; border-left:1px solid var(--dim); pointer-events:none }
+#tip div { position:absolute; top:.5rem; left:.6rem; background:var(--panel); border:1px solid var(--rule); border-radius:4px; padding:.35rem .6rem; font-size:.88rem; white-space:nowrap; font-variant-numeric:tabular-nums }
+#tip.left div { left:auto; right:.6rem }
+#tip b { display:block }
+#tip i { display:inline-block; width:.9rem; height:3px; margin-right:.4rem; vertical-align:middle }
+#under { padding:.4rem 0 1rem; font-size:.9rem; min-height:2.6rem }
+
+#lines h2, #peaks h2 { padding-bottom:.5rem }
+.run { border-top:1px solid var(--rule); padding:.55rem 0 .7rem }
+.run > .head { align-items:start }
+.run h3 { margin:0; }
+.run .dim { font-size:.88rem; overflow-wrap:anywhere }
+.head { display:flex; flex-wrap:wrap; gap:.4rem 1rem; justify-content:space-between; align-items:center }
+.head > :first-child { flex:1 1 12rem; min-width:0 }
+.line { display:grid; grid-template-columns:auto 2.2rem minmax(6rem,1fr) auto auto; gap:.5rem; align-items:center; padding:.25rem .4rem; border-radius:5px }
+.line.chosen { background:var(--mist) }
+.line svg { display:block; width:2.2rem; height:12px }
+.line input[type=text] { width:100%; min-height:32px }
+.line .shift { width:4.6rem; text-align:right }
+.line label.move { display:flex; align-items:center; gap:.35rem; font-size:.88rem; color:var(--dim) }
+.more { display:flex; flex-wrap:wrap; gap:.4rem .5rem; align-items:center; padding:.3rem .4rem 0; font-size:.92rem }
+.more input { width:4.6rem; min-height:32px; text-align:right }
+.off { display:flex; flex-wrap:wrap; gap:.35rem; padding:.3rem .4rem 0 }
+.off button, .small { min-height:32px; padding:.1rem .6rem; font-size:.9rem }
+.scroll { overflow-x:auto }
+table { border-collapse:collapse; width:100% }
+th, td { text-align:left; padding:.25rem .8rem .25rem 0; font-weight:400 }
+thead th { font-size:.88rem; color:var(--dim); vertical-align:bottom }
+tbody tr { border-top:1px solid var(--rule) }
+tbody tr.out td { color:var(--dim) }
+td input[type=text] { min-height:32px; width:100%; min-width:8rem }
+.n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap }
+#peaks .dim { font-size:.9rem; padding-top:.5rem }
+
+#cal { border-top:1px solid var(--rule); margin-top:1.5rem; padding-top:1.1rem }
+#calIntro { padding:.3rem 0 .7rem }
+#cal .tools { padding-top:.7rem }
+#cal select { max-width:17rem }
+.tight input { width:5.5rem }
+#calBody { display:grid; gap:1.25rem 1.75rem }
+#calBody > div { min-width:0 }
+#calBody table select, #calBody td input[type=text] { min-height:32px; padding-block:.1rem }
+#calBody th, #calBody td { padding-right:.6rem }
+#calBody th { white-space:normal }
+#calBody table select { padding-inline:.4rem }
+#calBody td input[type=text] { width:5.2rem; min-width:0; text-align:right; padding-inline:.5rem }
+#calBody td.result { font-weight:650 }
+#calBody ul { margin:.5rem 0; padding-left:1.1rem; font-size:.92rem }
+#calBody ul.warn { background:var(--warn-wash); border-radius:5px; padding:.55rem .9rem .55rem 1.9rem; margin-top:0 }
+#calBody p { font-size:.9rem; padding-top:.5rem }
+#calChart { background:var(--paper); box-shadow:0 0 0 1px var(--rule); border-radius:3px }
+#calChart svg { display:block; max-width:100% }
+
+#hint { position:fixed; inset:0; z-index:2; display:grid; place-items:center; background:color-mix(in srgb,var(--pen) 88%,transparent); color:var(--pen-ink); font:650 2rem var(--head); pointer-events:none }
+dialog { border:0; border-radius:8px; padding:1.4rem; max-width:min(46rem,94vw); color:var(--ink); background:var(--panel) }
+dialog::backdrop { background:rgba(12,18,17,.6) }
+dialog ul { margin:0; padding-left:1.2rem }
+dialog form { margin-top:1rem }
+#about .field { margin-top:1rem; justify-items:start }
+#export { max-width:min(74rem,96vw); width:100% }
+.export { display:grid; gap:1.25rem; margin-top:1rem }
+#preview { background:#fff; box-shadow:0 0 0 1px var(--rule); min-width:0; align-self:start }
+#preview svg { display:block; width:100%; height:auto }
+.options { display:grid; gap:.7rem; align-content:start }
+.short input { width:5.5rem; text-align:right }
+
+@media (min-width:1000px) {
+  #work { grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) }
+  #sheet, #cal { grid-column:1 / -1 }
+  .export { grid-template-columns:minmax(0,1fr) 20rem }
+}
+@media (min-width:1360px) { #calBody { grid-template-columns:minmax(0,2fr) minmax(0,1fr) } }
+@media (max-width:640px) {
+  h1 { flex-basis:100% }
+  #figure { margin-left:0 }
+  .line { grid-template-columns:auto 2.2rem minmax(0,1fr) auto }
+  .line label.move { grid-column:3 / -1 }
+}
+@media (prefers-reduced-motion:no-preference) { #formats .draw { stroke-dasharray:1; stroke-dashoffset:1; animation:draw 1.1s ease-out forwards } @keyframes draw { to { stroke-dashoffset:0 } } }
+@media print { header, .tools, #lines, #peaks, #cal, #under { display:none !important } }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-t="app"></h1>
+  <div class="row open">
+    <label class="file act"><span data-t="choose"></span><input type="file" id="files" multiple></label>
+    <label class="file"><span data-t="folder"></span><input type="file" id="folder" webkitdirectory multiple></label>
+    <button type="button" id="clear" data-t="clear"></button>
+  </div>
+  <div class="row">
+    <button type="button" id="help" data-t="help"></button>
+    <button type="button" id="lang"></button>
+  </div>
+</header>
+<div id="update" role="status" hidden>
+  <p id="updateText"></p>
+  <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+  <button type="button" id="updateLater" data-t="updateLater"></button>
+</div>
+<p id="status" role="status"></p>
+<ul id="errors" role="alert" hidden></ul>
+<main>
+  <section id="start">
+    <h2 data-t="startTitle"></h2>
+    <div id="formats" aria-hidden="true"></div>
+    <p data-t="startText"></p>
+    <div class="row"><button type="button" id="example" class="act" data-t="example"></button><button type="button" id="exampleCal" data-t="exampleCal"></button><span class="dim" data-t="privacy"></span></div>
+  </section>
+  <div id="work" hidden>
+    <section id="sheet">
+      <div class="tools">
+        <fieldset class="switch"><legend data-t="arrange"></legend>
+          <label><input type="radio" name="mode" value="overlay"><span data-t="overlay"></span></label><label><input type="radio" name="mode" value="stack"><span data-t="stack"></span></label></fieldset>
+        <label id="gapField" class="field"><span data-t="gap"></span><input type="range" id="gap" min="0" max="120" step="5"></label>
+        <fieldset class="switch"><legend data-t="scale"></legend>
+          <label><input type="radio" name="scale" value="raw"><span data-t="raw"></span></label><label><input type="radio" name="scale" value="pct"><span data-t="pct"></span></label></fieldset>
+        <fieldset class="pair"><legend id="timeName" data-t="timeRange"></legend><input type="text" inputmode="decimal" id="from" aria-labelledby="timeName"><span id="timeTo" data-t="to"></span><input type="text" inputmode="decimal" id="until" aria-labelledby="timeName timeTo"></fieldset>
+        <fieldset class="pair"><legend id="heightName" data-t="heightRange"></legend><input type="text" inputmode="decimal" id="low" aria-labelledby="heightName"><span id="heightTo" data-t="to"></span><input type="text" inputmode="decimal" id="high" aria-labelledby="heightName heightTo"></fieldset>
+        <button type="button" id="whole" data-t="whole"></button>
+        <button type="button" id="figure" class="act" data-t="figure"></button>
+      </div>
+      <p id="mixed" class="warn" data-t="mixed" hidden></p>
+      <div id="plot"><div id="chart"></div><div id="band" hidden></div><div id="tip" hidden></div></div>
+      <p id="under" class="dim"></p>
+    </section>
+    <section id="lines">
+      <h2 data-t="lines"></h2>
+      <div id="runs"></div>
+    </section>
+    <section id="peaks">
+      <div class="head"><h2 id="peaksTitle"></h2><button type="button" id="savePeaks" data-t="savePeaks"></button></div>
+      <div class="tools">
+        <label class="field"><span data-t="labels"></span><select id="labels"></select></label>
+        <label class="field"><span data-t="smallest"></span><input type="text" inputmode="decimal" id="smallest"></label>
+        <button type="button" id="share" data-t="share"></button>
+      </div>
+      <div class="scroll"><table>
+        <thead><tr><th data-t="inFigure"></th><th class="n" data-t="time"></th><th data-t="name"></th><th class="n" data-t="height"></th><th class="n" id="areaHead"></th><th class="n" data-t="areaPct"></th><th class="n" data-t="width"></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <p id="noPeaks" class="dim" data-t="noPeaks"></p>
+      <p class="dim" data-t="peaksNote"></p>
+    </section>
+    <section id="cal">
+      <div class="head"><h2 data-t="cal"></h2><button type="button" id="calSave" data-t="calSave"></button></div>
+      <p id="calIntro" class="dim" data-t="calIntro"></p>
+      <button type="button" id="calOpen" data-t="calOpen"></button>
+      <div id="calWork">
+        <div class="tools">
+          <label class="field"><span data-t="calTarget"></span><select id="calTarget"></select></label>
+          <label class="field"><span data-t="calInternal"></span><select id="calInternal"></select></label>
+          <label class="field"><span data-t="calBy"></span><select id="calBy"></select></label>
+          <label class="field"><span data-t="calWeight"></span><select id="calWeight"></select></label>
+          <label class="field tight"><span data-t="calUnit"></span><input type="text" id="calUnit"></label>
+          <label class="field tight"><span data-t="calMargin"></span><input type="text" inputmode="decimal" id="calMargin"></label>
+        </div>
+        <p id="calEmpty" class="dim" data-t="calEmpty"></p>
+        <div id="calBody">
+          <div>
+            <div class="scroll"><table><thead><tr id="calHead"></tr></thead><tbody id="calRows"></tbody></table></div>
+            <ul id="calGroups"></ul>
+            <p class="dim" data-t="calHint"></p>
+          </div>
+          <div>
+            <ul id="calNotes" class="warn"></ul>
+            <div id="calChart"></div>
+            <ul id="calLine" class="dim"></ul>
+            <button type="button" id="calFigure" data-t="calFigure"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<div id="hint" hidden data-t="release"></div>
+<dialog id="export" aria-labelledby="exportTitle">
+  <h2 id="exportTitle" data-t="figure"></h2>
+  <div class="export">
+    <div id="preview"></div>
+    <div class="options">
+      <label class="field"><span data-t="figTitle"></span><input type="text" id="figTitle"></label>
+      <div class="row">
+        <label class="field short"><span data-t="figWidth"></span><input type="text" inputmode="decimal" id="figWidth"></label>
+        <label class="field short"><span data-t="figHeight"></span><input type="text" inputmode="decimal" id="figHeight"></label>
+        <label class="field short"><span data-t="figFont"></span><input type="text" inputmode="decimal" id="figFont"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="figLegend"><span id="figLegendText"></span></label>
+      <label class="check"><input type="checkbox" id="figBw"><span data-t="figBw"></span></label>
+      <label class="check"><input type="checkbox" id="figGrid"><span data-t="figGrid"></span></label>
+      <div class="row"><button type="button" id="savePng" class="act" data-t="savePng"></button><button type="button" id="saveSvg" data-t="saveSvg"></button><button type="button" id="copyPng" data-t="copyPng"></button></div>
+      <p id="exportState" role="status"></p>
+    </div>
+  </div>
+  <form method="dialog"><button data-t="close"></button></form>
+</dialog>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" data-t="help"></h2>
+  <h3 data-t="useTitle"></h3><ul id="use"></ul>
+  <h3 data-t="filesTitle"></h3><ul id="kinds"></ul>
+  <h3 data-t="limitsTitle"></h3><ul id="limits"></ul>
+  <label class="field"><span data-t="theme"></span><select id="theme"></select></label>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="check"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <div class="row"><button type="button" id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div>
+    <p id="updateState" role="status"></p>
+  </div>
+  <form method="dialog"><button class="act" data-t="close"></button></form>
+</dialog>
+<script>
+'use strict';
+// Everything that differs per tool and is needed in more than one place.
+const TOOL = {
+  id: 'chromatogram-viewer',          // name of the repository; also the prefix for everything stored in the browser
+  version: '1.2.0',      // the release gets the same number, with a v in front
+  file: 'Chromatogram-Viewer.html',      // the finished program in dist/
+  connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
+};
+if (typeof module !== 'undefined') module.exports = TOOL;
+</script>
+<script>
+'use strict';
+// Texts of the shared parts. The texts of the tool itself are in text.js; a text there with the same name wins.
+globalThis.KIT_TEXT = {
+  nl: {
+    other: 'English', help: 'Uitleg', close: 'Sluiten', clear: 'Leegmaken', release: 'Laat los om te openen', limitsTitle: 'Waar je op moet letten',
+    theme: 'Weergave', theme_system: 'Zoals het apparaat', theme_light: 'Licht', theme_dark: 'Donker',
+    networkTitle: 'Internet', networkSealed: 'Je bestanden blijven op je eigen computer. Zodra je een bestand opent, blokkeert de browser elke verbinding, tot je op Leegmaken klikt.',
+    networkOther: 'Het programma haalt gegevens op bij: {hosts}.', networkUpdates: 'Het gedownloade programma kijkt hoogstens één keer per dag bij GitHub of er een nieuwe versie is.', versionNow: 'Dit is versie {v}.',
+    feedbackTitle: 'Feedback', feedbackOpen: 'Feedback geven op GitHub', feedbackText: 'Opent een bericht op GitHub met alleen de naam en versie van dit programma, je browser en de taal al ingevuld. Je leest het na en verstuurt het zelf. Daarvoor heb je een GitHub-account nodig, en iedereen kan het bericht lezen.',
+    feedbackWhat: '**Wat gaat er mis, of wat mis je?**', feedbackBefore: '**Wat deed je vlak daarvoor?**', feedbackPublic: '_Iedereen kan dit lezen. Zet er geen zaakgegevens, namen of eigen bestanden in._',
+    feedbackLang: 'Nederlands', feedbackFile: 'geopend als bestand', feedbackWeb: 'geopend op een website',
+    progressOpen: 'Naar mijn voortgang', progressText: 'zet deze totalen op één pagina met die van de andere oefentools. Ze blijven in je browser.',
+    updateNew: 'Versie {v} staat klaar; je gebruikt {now}. Klik op Bijwerken en kies dit programmabestand om het te vervangen.',
+    updateInstall: 'Bijwerken', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Zoek nu', updateAuto: 'Elke dag automatisch naar updates zoeken', updatePage: 'Alle versies op GitHub',
+    updateBusy: 'Bezig met zoeken.', updateNone: 'Je hebt de nieuwste versie.', updateFail: 'Zoeken lukte niet. Controleer je internetverbinding of probeer het later opnieuw.',
+    updateSealed: 'Er is een bestand open, dus internet is geblokkeerd. Klik eerst op Leegmaken.',
+    updateSaved: 'Versie {v} staat bij je downloads. Open dat bestand; het oude kun je weggooien.', updateWriteFail: 'Vervangen lukte niet. Download versie {v} via Uitleg, Alle versies op GitHub.',
+    updateDone: 'Bijgewerkt naar versie {v}.', updateElsewhere: 'Versie {v} is opgeslagen, maar dit is nog het oude bestand. Open het nieuwe.',
+  },
+  en: {
+    other: 'Nederlands', help: 'Help', close: 'Close', clear: 'Clear', release: 'Release to open', limitsTitle: 'Keep in mind',
+    theme: 'Appearance', theme_system: 'Same as device', theme_light: 'Light', theme_dark: 'Dark',
+    networkTitle: 'Internet', networkSealed: 'Your files stay on your own computer. As soon as you open a file, the browser blocks every connection, until you click Clear.',
+    networkOther: 'The program gets data from: {hosts}.', networkUpdates: 'The downloaded program asks GitHub at most once a day whether there is a new version.', versionNow: 'This is version {v}.',
+    feedbackTitle: 'Feedback', feedbackOpen: 'Give feedback on GitHub', feedbackText: 'Opens a message on GitHub with only the name and version of this program, your browser and the language filled in. You read it and send it yourself. You need a GitHub account for that, and everyone can read the message.',
+    feedbackWhat: '**What goes wrong, or what is missing?**', feedbackBefore: '**What did you do just before that?**', feedbackPublic: '_Everyone can read this. Do not include case data, names or your own files._',
+    feedbackLang: 'English', feedbackFile: 'opened as a file', feedbackWeb: 'opened on a website',
+    progressOpen: 'To my progress', progressText: 'puts these totals on one page with those of the other practice tools. They stay in your browser.',
+    updateNew: 'Version {v} is ready; you are using {now}. Click Update and choose this program file to replace it.',
+    updateInstall: 'Update', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Check now', updateAuto: 'Check for updates automatically every day', updatePage: 'All versions on GitHub',
+    updateBusy: 'Checking.', updateNone: 'You have the latest version.', updateFail: 'Checking failed. Check your internet connection or try again later.',
+    updateSealed: 'A file is open, so internet is blocked. Click Clear first.',
+    updateSaved: 'Version {v} is in your downloads. Open that file; you can delete the old one.', updateWriteFail: 'Replacing failed. Download version {v} through Help, All versions on GitHub.',
+    updateDone: 'Updated to version {v}.', updateElsewhere: 'Version {v} is saved, but this is still the old file. Open the new one.',
+  },
+};
+</script>
+<script>
+'use strict';
+// Shared by all tools made from the starter kit: files, tables, language, theme, storage and updates.
+// Keep changes for one tool in app.js, so that this file stays the same everywhere.
+
+// ---------- without a screen (also used by test.js) ----------
+const Kit = {
+  // Reads comma, semicolon or tab separated text, with quotes, into rows of cells.
+  parseCsv(text) {
+    text = text.replace(/^\uFEFF/, '');
+    const first = text.split(/\r?\n/, 1)[0].replace(/"[^"]*"/g, '');
+    const sep = [';', '\t', ','].map((s) => [first.split(s).length, s]).sort((a, b) => b[0] - a[0])[0][1];
+    const rows = [];
+    let row = [], cell = '', quoted = false;
+    const endRow = () => { row.push(cell); if (row.length > 1 || row[0].trim()) rows.push(row); row = []; cell = ''; };
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c !== '"') cell += c;
+        else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false;
+      } else if (c === '"' && cell === '') quoted = true;
+      else if (c === sep) { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; endRow(); }
+      else cell += c;
+    }
+    if (cell || row.length) endRow();
+    return rows;
+  },
+  // Dutch Excel expects a semicolon and a decimal comma. Text that Excel would run as a formula gets an apostrophe.
+  toCsv(rows, lang) {
+    const nl = lang === 'nl', sep = nl ? ';' : ',';
+    const cell = (v) => {
+      if (typeof v === 'number') return nl ? String(v).replace('.', ',') : String(v);
+      let s = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s) && Kit.number(s) === null) s = `'${s}`;
+      return /[";,\t\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+    };
+    return '\uFEFF' + rows.map((r) => r.map(cell).join(sep)).join('\r\n') + '\r\n';
+  },
+  // '1.234,5', '1,234.5', '12,4' and '1e-3' become numbers; anything else becomes null.
+  // One separator is read as the decimal sign, so '1.234' is 1.234.
+  number(s) {
+    s = String(s).trim().replace(/[\s\u00a0\u202f]/g, '');
+    if (/^[+-]?\d{1,3}(\.\d{3})+,\d+$/.test(s) || /^[+-]?\d{1,3}(\.\d{3}){2,}$/.test(s)) s = s.replaceAll('.', '').replace(',', '.');
+    else if (/^[+-]?\d{1,3}(,\d{3})+\.\d+$/.test(s) || /^[+-]?\d{1,3}(,\d{3}){2,}$/.test(s)) s = s.replaceAll(',', '');
+    else s = s.replace(',', '.');
+    return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s) ? Number(s) : null;
+  },
+  isNewer(a, b) { // is version a newer than version b?
+    const [x, y] = [a, b].map((v) => v.split('.').map(Number));
+    const i = x.findIndex((n, k) => n !== y[k]);
+    return i >= 0 && x[i] > y[i];
+  },
+};
+globalThis.Kit = Kit;
+
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+  // ---------- storage ----------
+  // All tools on svgbml.github.io share one storage, so every key starts with the name of the tool.
+  const recall = (key, fallback = null) => { try { return JSON.parse(localStorage.getItem(`${TOOL.id}:${key}`)) ?? fallback; } catch { return fallback; } };
+  const remember = (key, value) => { try { localStorage.setItem(`${TOOL.id}:${key}`, JSON.stringify(value)); return true; } catch { return false; } };
+
+  // ---------- language and theme ----------
+  let lang = recall('lang') || (navigator.language.startsWith('nl') ? 'nl' : 'en');
+  const all = (key) => TEXT[lang][key] ?? KIT_TEXT[lang][key];
+  const t = (key, vars = {}) => all(key).replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+  const num = (n, digits = 2) => (n === null ? '' : n.toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-GB', { maximumFractionDigits: digits }));
+  const themes = ['system', 'light', 'dark'];
+  let theme = recall('theme', 'system');
+  function setTheme() {
+    if (theme === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
+    $('theme').value = theme;
+  }
+  function renderText() {
+    document.documentElement.lang = lang;
+    document.title = t('app');
+    document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
+    $('lang').textContent = t('other');
+    $('lang').lang = lang === 'nl' ? 'en' : 'nl';
+    $('limits').replaceChildren(...all('limits').map((x) => el('li', {}, x)));
+    $('network').textContent = [TOOL.connect.length ? t('networkOther', { hosts: TOOL.connect.map((u) => new URL(u).host).join(', ') }) : t('networkSealed'), t('networkUpdates'), t('versionNow', { v: TOOL.version })].join(' ');
+    $('theme').replaceChildren(...themes.map((x) => el('option', { value: x }, t('theme_' + x))));
+    setTheme();
+    renderFeedback();
+    renderUpdate();
+    render(); // in app.js
+  }
+
+  // ---------- files ----------
+  function download(name, content, type = 'text/csv') {
+    const a = el('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  // UTF-8, or the older Windows encoding that Excel and many instruments still write.
+  async function readText(file) {
+    const bytes = await file.arrayBuffer();
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
+  }
+  // Calls open(files) for the file button and for files dropped anywhere in the window.
+  function onFiles(open) {
+    let depth = 0;
+    const hint = (on) => { $('hint').hidden = !on; };
+    const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
+    $('files').onchange = async (e) => { const list = [...e.target.files]; e.target.value = ''; if (list.length) { seal(); await open(list); } };
+    addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; hint(true); });
+    addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; hint(false); } });
+    addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+    addEventListener('drop', async (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; hint(false); const list = [...e.dataTransfer.files]; if (list.length) { seal(); await open(list); } });
+  }
+
+  // ---------- feedback ----------
+  // Fills in a new issue on GitHub. The person sees it there and sends it. Nothing from the person's files, answers or
+  // screen may go in here: only the name and version of the tool, the browser and the language.
+  function browserName(ua = navigator.userAgent) {
+    const [, name, v] = [['Edge', /Edg\w*\/(\d+)/], ['Opera', /OPR\/(\d+)/], ['Firefox', /(?:Firefox|FxiOS)\/(\d+)/], ['Chrome', /(?:Chrome|CriOS)\/(\d+)/], ['Safari', /Version\/(\d+).*Safari/]]
+      .map(([n, re]) => [re.test(ua), n, ua.match(re)?.[1]]).find(([ok]) => ok) ?? [];
+    const on = [['Android', /Android/], ['iPhone/iPad', /iPhone|iPad/], ['Windows', /Windows/], ['macOS', /Macintosh/], ['Linux', /Linux|CrOS/]].find(([, re]) => re.test(ua))?.[0];
+    return [name ? `${name} ${v}` : '?', on].filter(Boolean).join(', ');
+  }
+  function feedbackUrl() {
+    const facts = [`${TOOL.id} ${TOOL.version}`, browserName(), t('feedbackLang'), t(location.protocol === 'file:' ? 'feedbackFile' : 'feedbackWeb')];
+    const body = `${t('feedbackWhat')}\n\n\n\n${t('feedbackBefore')}\n\n\n\n${t('feedbackPublic')}\n\n---\n${facts.join('\n')}\n`;
+    return `https://github.com/svgbml/${TOOL.id}/issues/new?body=${encodeURIComponent(body)}`;
+  }
+  const feedbackBox = el('div', { id: 'feedback' }); // the kit makes this itself, so index.html needs nothing for it
+  function renderFeedback() {
+    feedbackBox.replaceChildren(el('h3', {}, t('feedbackTitle')), el('p', {}, t('feedbackText')),
+      el('p', {}, el('a', { href: feedbackUrl(), target: '_blank', rel: 'noreferrer' }, t('feedbackOpen'))));
+    if (!feedbackBox.isConnected) $('updates').before(feedbackBox);
+  }
+
+  // ---------- progress of practice tools ----------
+  // Puts a link after an element that opens the page with the results of all practice tools.
+  // parts: [[name nl, name en, right, total], ...] in whole numbers, counted since the results were last cleared.
+  // points: the numbers are points instead of questions. Call it each time the results are drawn; without results it hides.
+  // Leave out a total whose parts are in the list too, or answers count twice. The part after # is not sent to a server.
+  const bothNames = (key) => [TEXT.nl[key], TEXT.en[key]];
+  const progressBox = el('p', { id: 'progressLink' });
+  function showProgress(after, parts, points = false) {
+    const p = parts.filter((x) => x[3] > 0);
+    const code = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ v: 1, t: TOOL.id, k: points ? 'p' : 'n', p }))));
+    const href = `https://svgbml.github.io/#voortgang=${code.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+    progressBox.replaceChildren(el('a', { href, target: '_blank', rel: 'noreferrer' }, t('progressOpen')), ` ${t('progressText')}`);
+    progressBox.hidden = !p.length;
+    if (!progressBox.isConnected) after.after(progressBox);
+  }
+
+  // ---------- updates ----------
+  // The release workflow puts the newest program and latest.json on the branch "program".
+  // Only for the downloaded file: a page on the web is always the newest version.
+  const canUpdate = location.protocol === 'file:';
+  const source = `https://raw.githubusercontent.com/svgbml/${TOOL.id}/program/`;
+  const releases = `https://github.com/svgbml/${TOOL.id}/releases/latest`;
+  let updateState = null, newest = null, later = false, sealed = false; // newest: { version, bytes }, downloaded and checked
+  const get = async (name) => {
+    const r = await fetch(source + name, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error(r.status);
+    return r;
+  };
+  function renderUpdate() {
+    const vars = { v: newest?.version, now: TOOL.version };
+    $('update').hidden = !newest || later;
+    $('updateText').textContent = newest ? t(updateState === 'updateSaved' || updateState === 'updateWriteFail' ? updateState : 'updateNew', vars) : '';
+    $('updates').hidden = !canUpdate;
+    $('updateAuto').checked = recall('auto', true);
+    $('updateCheck').disabled = sealed || updateState === 'updateBusy';
+    $('updatePage').href = releases;
+    $('updateState').textContent = sealed && !newest ? t('updateSealed') : updateState ? t(updateState, vars) : '';
+  }
+  async function checkUpdate() {
+    updateState = 'updateBusy';
+    renderUpdate();
+    try {
+      const { version, sha256 } = await (await get('latest.json')).json();
+      if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('version');
+      remember('newest', version);
+      if (Kit.isNewer(version, TOOL.version)) {
+        const bytes = await (await get(`v${version}.html`)).arrayBuffer();
+        const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (hash !== sha256) throw new Error('incomplete download');
+        newest = { version, bytes };
+        later = false;
+        updateState = 'updateNew';
+      } else updateState = 'updateNone';
+    } catch { updateState = 'updateFail'; } // offline, no release yet, or an incomplete download
+    remember('checked', Date.now());
+    renderUpdate();
+  }
+  // Chrome and Edge can replace the program itself; other browsers save the new file as a download.
+  async function installUpdate() {
+    const { version, bytes } = newest;
+    if (!globalThis.showSaveFilePicker) {
+      download(TOOL.file, bytes, 'text/html');
+      updateState = 'updateSaved';
+      return renderUpdate();
+    }
+    try {
+      const own = decodeURIComponent(location.pathname.split('/').pop()) || TOOL.file;
+      const handle = await showSaveFilePicker({ id: 'program', startIn: 'downloads', suggestedName: own, types: [{ accept: { 'text/html': ['.html'] } }] });
+      const out = await handle.createWritable();
+      await out.write(bytes);
+      await out.close();
+      remember('installed', version);
+      location.reload(); // the same file, now with the new version in it
+    } catch (e) {
+      if (e.name === 'AbortError') return; // the person closed the window
+      updateState = 'updateWriteFail';
+      renderUpdate();
+    }
+  }
+  // After this the browser refuses every connection until the page is loaded again.
+  // onFiles calls it; call it yourself when private data comes in another way, such as typing or pasting.
+  function seal() {
+    if (sealed || TOOL.connect.length) return;
+    sealed = true;
+    document.head.append(el('meta', { httpEquiv: 'Content-Security-Policy', content: "connect-src 'none'" }));
+    renderUpdate();
+  }
+
+  // ---------- start ----------
+  // app.js calls this once, after it has defined render().
+  function start() {
+    $('lang').onclick = () => { lang = lang === 'nl' ? 'en' : 'nl'; remember('lang', lang); renderText(); };
+    $('theme').onchange = () => { theme = $('theme').value; remember('theme', theme); setTheme(); };
+    $('help').onclick = () => $('about').showModal();
+    $('clear').onclick = () => location.reload(); // empties everything and allows the update check again
+    $('updateCheck').onclick = checkUpdate;
+    $('updateInstall').onclick = installUpdate;
+    $('updateLater').onclick = () => { later = true; renderUpdate(); };
+    $('updateAuto').onchange = () => remember('auto', $('updateAuto').checked);
+    renderText();
+    const installed = recall('installed'); // set just before the restart after an update
+    if (installed) {
+      remember('installed', null);
+      $('status').textContent = installed === TOOL.version ? t('updateDone', { v: installed }) : t('updateElsewhere', { v: installed });
+      if (installed !== TOOL.version) return;
+    }
+    const known = recall('newest') || TOOL.version;
+    if (canUpdate && recall('auto', true) && (Date.now() - recall('checked', 0) > 864e5 || Kit.isNewer(known, TOOL.version))) checkUpdate();
+  }
+  Object.assign(globalThis, { $, el, recall, remember, t, num, download, readText, onFiles, seal, start, showProgress, bothNames });
+  Object.defineProperty(globalThis, 'lang', { get: () => lang });
+}
+</script>
+<script>
+'use strict';
+// Reads chromatogram files. Everything here works on bytes and names, without a screen, so test.js can run it.
+// A run is { name, format, sample, date, method, note, signals, spectra }.
+//   signals: [{ name, unit, t, y, names }]   t in minutes; names: peaks that the instrument software already named
+//   spectra: null, { kind:'uv', t, axis, data, unit } or { kind:'ms', t, start, mz, int }, from which one wavelength or m/z can be drawn
+// ReadError.code is the name of a text in text.js.
+class ReadError extends Error { constructor(code) { super(code); this.code = code; } }
+const Read = (() => {
+  const fail = (code) => { throw new ReadError(code); };
+  const latin = (b, from, to) => { let s = ''; for (let i = from; i < to; i++) s += String.fromCharCode(b[i]); return s; };
+  const view = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const ramp = (from, to, n) => Float64Array.from({ length: n }, (_, i) => (n > 1 ? from + (to - from) * i / (n - 1) : from));
+  const clean = (s) => String(s ?? '').replace(/\0/g, '').trim();
+
+  // ---------- Agilent ChemStation and OpenLab: .ch, .uv, .ms ----------
+  // A length byte, then the text: one byte per character in the old versions, two in the new ones.
+  function pascal(b, at, wide) {
+    if (at >= b.length) return '';
+    const n = b[at], from = at + 1;
+    if (from + n * (wide ? 2 : 1) > b.length) return '';
+    return clean(wide ? new TextDecoder('utf-16le').decode(b.subarray(from, from + n * 2)) : latin(b, from, from + n));
+  }
+  const NEW = { wide: true, sample: 858, date: 2391, method: 2574, unit: 4172, signal: 4213, offset: 4724, factor: 4732 };
+  const OLD = { wide: false, sample: 24, date: 178, method: 228, unit: 580, signal: 596, offset: 636, factor: 644 };
+
+  // 16-bit steps from the previous value; -32768 announces a full 32-bit value.
+  function steps(d, at) {
+    const out = [];
+    let v = 0;
+    while (at + 2 <= d.byteLength && d.getUint8(at) === 0x10) {
+      let n = d.getUint8(at + 1);
+      for (at += 2; n > 0; n--) {
+        if (at + 2 > d.byteLength) return out; // cut off
+        const s = d.getInt16(at); at += 2;
+        if (s === -32768) { if (at + 4 > d.byteLength) return out; v = d.getInt32(at); at += 4; } else v += s;
+        out.push(v);
+      }
+    }
+    return out;
+  }
+  // Steps of steps; 32767 announces a full 48-bit value.
+  function doubleSteps(d, at) {
+    const out = [];
+    let v = 0, slope = 0;
+    while (at + 2 <= d.byteLength) {
+      const s = d.getInt16(at); at += 2;
+      if (s === 32767) { if (at + 6 > d.byteLength) break; v = d.getInt16(at) * 4294967296 + d.getUint32(at + 2); slope = 0; at += 6; } else { slope += s; v += slope; }
+      out.push(v);
+    }
+    return out;
+  }
+  function agilentCh(b, version) {
+    const d = view(b), F = version.length === 3 ? NEW : OLD;
+    if (b.length < 1024) fail('cutOff');
+    // Some GC files say 4096, but the header of the new versions always runs to 6144.
+    const at = Math.max((d.getInt32(264) - 1) * 512, F === NEW ? 6144 : 0);
+    if (at < 512 || at > b.length) fail('cutOff');
+    let y;
+    if (version === '179') y = Float64Array.from({ length: Math.floor((b.length - at) / 8) }, (_, i) => d.getFloat64(at + i * 8, true));
+    else y = Float64Array.from((version === '81' || version === '181' ? doubleSteps : steps)(d, at));
+    if (y.length < 2) fail('empty');
+    const whole = ['8', '30', '130'].includes(version);
+    const [from, to] = [282, 286].map((o) => (whole ? d.getInt32(o) : d.getFloat32(o)) / 60000);
+    let factor = d.getFloat64(F.factor);
+    if (version === '8' && [1, 2, 3].includes(d.getInt32(542))) factor = 1.33321110047553;
+    if (!Number.isFinite(factor) || factor === 0) factor = 1;
+    // Version 130 keeps other data at the place where the newer versions keep the zero offset.
+    let zero = version === '130' ? 0 : d.getFloat64(F.offset);
+    if (!Number.isFinite(zero) || (zero !== 0 && Math.abs(zero) < 1e-12)) zero = 0;
+    y = y.map((v) => v * factor + zero);
+    const text = (k) => pascal(b, F[k], F.wide);
+    return { format: `Agilent .ch (${version})`, sample: text('sample'), date: text('date'), method: text('method'),
+      signals: [{ name: text('signal') || 'Signal', unit: text('unit'), t: ramp(from, to, y.length), y }], spectra: null };
+  }
+  function agilentUv(b, version, shift = 1) {
+    const d = view(b), wide = version === '131', start = wide ? 4096 : 512;
+    if (b.length < start + 22) fail('cutOff');
+    const doubles = wide && pascal(b, 347, true).startsWith('OL');
+    const [lo, hi, step] = [8, 10, 12].map((o) => d.getUint16(start + o, true) / 20);
+    if (!(step > 0 && hi >= lo)) fail('empty');
+    const w = Math.floor((hi - lo) / step + 1e-6) + 1, axis = Float64Array.from({ length: w }, (_, i) => lo + i * step);
+    const factor = d.getFloat64(wide ? 3085 : 318) * shift;
+    const claimed = d.getUint32(278), t = [], rows = [];
+    for (let at = start; at + 22 <= b.length && (!claimed || t.length < claimed);) { // an interrupted run claims 0 spectra
+      const time = d.getUint32(at + 4, true) / 60000, row = new Float32Array(w);
+      at += 22;
+      let v = 0, i = 0;
+      for (; i < w; i++) {
+        if (doubles) { if (at + 8 > b.length) break; v = d.getFloat64(at, true); at += 8; } else {
+          if (at + 2 > b.length) break;
+          const s = d.getInt16(at, true); at += 2;
+          if (s === -32768) { if (at + 4 > b.length) break; v = d.getInt32(at, true); at += 4; } else v += s;
+        }
+        row[i] = v * factor;
+      }
+      if (i < w) break;
+      t.push(time); rows.push(row);
+    }
+    if (t.length < 2) fail('empty');
+    const data = new Float32Array(t.length * w);
+    rows.forEach((r, i) => data.set(r, i * w));
+    return { format: `Agilent .uv (${version})`, sample: pascal(b, wide ? 858 : 24, wide), date: pascal(b, wide ? 2391 : 178, wide), method: pascal(b, wide ? 2574 : 228, wide),
+      signals: [], spectra: { kind: 'uv', t: Float64Array.from(t), axis, data, unit: 'mAU' } };
+  }
+  function agilentMs(b) {
+    const d = view(b);
+    if (b.length < 512) fail('cutOff');
+    const lc = pascal(b, 4, false) === 'MSD Spectral File';
+    const claimed = lc ? d.getUint32(278) : d.getUint16(322, true);
+    const t = [], tic = [], start = [0], mz = [], int = [];
+    let at = d.getUint16(266) * 2 - 2;
+    while (t.length < claimed && at + 28 <= b.length) {
+      const words = d.getUint16(at), n = d.getUint16(at + 12);
+      if (words !== 14 + 2 * n || at + words * 2 > b.length) break;
+      t.push(d.getInt32(at + 2) / 60000);
+      for (let i = 0, p = at + 18; i < n; i++, p += 4) {
+        const c = d.getUint16(p + 2);
+        mz.push(d.getUint16(p) / 20); int.push((c & 0x3fff) * 8 ** (c >> 14)); // two bits hold a power of eight
+      }
+      start.push(mz.length);
+      tic.push(d.getUint32(at + words * 2 - 4));
+      at += words * 2;
+    }
+    if (t.length < 2) fail('empty');
+    const time = Float64Array.from(t);
+    return { format: 'Agilent .ms', sample: pascal(b, 24, false), date: pascal(b, 178, false), method: pascal(b, 228, false),
+      signals: [{ name: 'TIC', unit: '', t: time, y: Float64Array.from(tic) }],
+      spectra: { kind: 'ms', t: time, start: Uint32Array.from(start), mz: Float32Array.from(mz), int: Float32Array.from(int) } };
+  }
+
+  // ---------- Agilent OpenLab .dx: a zip file with the formats above ----------
+  async function inflate(bytes, how) {
+    const out = new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream(how)));
+    try { return new Uint8Array(await out.arrayBuffer()); } catch { return fail('cutOff'); }
+  }
+  function zipList(b) {
+    const d = view(b);
+    let end = b.length - 22;
+    while (end >= 0 && d.getUint32(end, true) !== 0x06054b50) end--;
+    if (end < 0) fail('cutOff');
+    const files = new Map();
+    let at = d.getUint32(end + 16, true);
+    for (let i = d.getUint16(end + 10, true); i > 0 && at + 46 <= b.length; i--) {
+      const n = d.getUint16(at + 28, true), how = d.getUint16(at + 10, true), size = d.getUint32(at + 20, true), from = d.getUint32(at + 42, true);
+      files.set(new TextDecoder().decode(b.subarray(at + 46, at + 46 + n)), async () => {
+        const body = from + 30 + d.getUint16(from + 26, true) + d.getUint16(from + 28, true), raw = b.subarray(body, body + size);
+        return how === 0 ? raw : how === 8 ? inflate(raw, 'deflate-raw') : fail('unknown');
+      });
+      at += 46 + n + d.getUint16(at + 30, true) + d.getUint16(at + 32, true);
+    }
+    return files;
+  }
+  const unxml = (s) => s.replace(/&(lt|gt|quot|apos|amp|#\d+|#x[\da-f]+);/gi, (_, e) => ({ lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' })[e.toLowerCase()]
+    ?? String.fromCodePoint(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : Number(e.slice(1))));
+  const inner = (xml, tag) => clean(unxml(xml.match(new RegExp(`<(?:\\w+:)?${tag}(?:\\s[^>]*)?>([^<]*)<`))?.[1] ?? ''));
+  async function agilentDx(b) {
+    const zip = zipList(b), manifest = [...zip.keys()].find((n) => /(^|\/)injection\.acmd$/i.test(n));
+    if (!manifest) fail('unknown');
+    const xml = new TextDecoder().decode(await zip.get(manifest)()), about = new Map();
+    for (const [, s] of xml.matchAll(/<(?:\w+:)?Signal(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?Signal>/g)) about.set(inner(s, 'TraceId').toLowerCase(), s);
+    const info = xml.match(/<(?:\w+:)?InjectionInfo[\s\S]*?<\/(?:\w+:)?InjectionInfo>/)?.[0] ?? '';
+    const run = { format: 'Agilent OpenLab .dx', sample: inner(info, 'SampleName'), date: inner(info, 'RunDateTime'), method: inner(info, 'AcquisitionMethod').split(/[\\/]/).pop(), signals: [], spectra: null };
+    for (const [name, get] of zip) { // .it files hold pressure and temperature and are left out
+      const [, id, ext] = name.toLowerCase().match(/([^/\\]+)\.(ch|uv)$/) ?? [];
+      if (!ext) continue;
+      const s = about.get(id) ?? '', bytes = await get(), version = pascal(bytes, 0, false);
+      if (ext === 'uv') {
+        const factor = Number(inner(s, 'ScaleFactor')); // this file format keeps part of the scale in the list of signals
+        if (!run.spectra) run.spectra = agilentUv(bytes, version, factor > 0 ? factor : 1000 * 2 ** -27).spectra;
+      } else {
+        const [one] = agilentCh(bytes, version).signals;
+        run.signals.push({ ...one, name: inner(s, 'Description') || one.name, unit: inner(s, 'Units') || one.unit });
+      }
+    }
+    if (!run.signals.length && !run.spectra) fail('empty');
+    run.signals.sort((p, q) => (p.name < q.name ? -1 : 1));
+    return run;
+  }
+
+  // ---------- AIA / ANDI: a netCDF-3 file, for a detector (ASTM E1947) or a mass spectrometer (ASTM E2077) ----------
+  function netcdf(b) {
+    const d = view(b), sizes = [0, 1, 1, 2, 4, 4, 8];
+    let at = 4;
+    const u32 = () => { at += 4; return d.getUint32(at - 4); };
+    const skip = (n) => { at += Math.ceil(n / 4) * 4; };
+    const word = () => { const n = u32(), s = latin(b, at, at + n); skip(n); return s; };
+    const text = (from, n) => { const s = b.subarray(from, from + n), z = s.indexOf(0), c = z < 0 ? s : s.subarray(0, z); try { return new TextDecoder('utf-8', { fatal: true }).decode(c).trim(); } catch { return latin(c, 0, c.length).trim(); } };
+    const one = (type, p) => (type === 1 ? d.getInt8(p) : type === 3 ? d.getInt16(p) : type === 4 ? d.getInt32(p) : type === 5 ? d.getFloat32(p) : d.getFloat64(p));
+    const list = (tag, each) => { const found = u32(), n = u32(); if (found !== tag && (found || n)) fail('cutOff'); return Array.from({ length: n }, each); };
+    const attributes = () => Object.fromEntries(list(12, () => { const k = word(), type = u32(), n = u32(), v = type === 2 ? text(at, n) : n ? one(type, at) : null; skip(n * sizes[type]); return [k, v]; }));
+    let records = u32();
+    const dims = list(10, () => { word(); return u32(); });
+    const about = attributes();
+    const vars = list(11, () => {
+      const v = { name: word() }, n = u32();
+      v.dims = Array.from({ length: n }, () => dims[u32()]);
+      Object.assign(v, { about: attributes(), type: u32(), size: u32() });
+      if (b[3] === 2) at += 4; // 64-bit offsets; a file over 4 GB cannot be opened here anyway
+      v.from = u32();
+      return v;
+    });
+    const recordVars = vars.filter((v) => v.dims[0] === 0), stride = recordVars.length === 1
+      ? recordVars[0].dims.slice(1).reduce((p, q) => p * q, sizes[recordVars[0].type]) : recordVars.reduce((s, v) => s + v.size, 0);
+    if (records === 0xffffffff) records = stride ? Math.floor((b.length - Math.min(...recordVars.map((v) => v.from))) / stride) : 0;
+    const find = (name) => vars.find((v) => v.name === name);
+    return { about, attr: (name, key) => find(name)?.about[key],
+      numbers(name) {
+        const v = find(name);
+        if (!v || v.type === 2) return null;
+        const inRecord = v.dims[0] === 0, per = (inRecord ? v.dims.slice(1) : v.dims).reduce((p, q) => p * q, 1), n = inRecord ? records * per : per;
+        const place = (i) => v.from + (inRecord ? Math.floor(i / per) * stride + (i % per) * sizes[v.type] : i * sizes[v.type]);
+        if (n && place(n - 1) + sizes[v.type] > b.length) fail('cutOff');
+        return Float64Array.from({ length: n }, (_, i) => one(v.type, place(i)));
+      },
+      texts(name) {
+        const v = find(name);
+        if (!v || v.type !== 2) return null;
+        const width = v.dims.at(-1), inRecord = v.dims[0] === 0, n = inRecord ? records : v.dims.slice(0, -1).reduce((p, q) => p * q, 1);
+        return Array.from({ length: n }, (_, i) => text(v.from + i * (inRecord ? stride : width), width));
+      } };
+  }
+  function stamp(s) { // 20260514093000+0200
+    const m = clean(s).match(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)/);
+    return m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}` : clean(s);
+  }
+  const plain = (a) => !!a?.length && a.every((v, i) => Number.isFinite(v) && Math.abs(v) < 9e36 && (i === 0 || v >= a[i - 1]));
+  function aia(b) {
+    const f = netcdf(b), scans = f.numbers('scan_acquisition_time');
+    const run = { format: 'AIA .cdf', sample: clean(f.about.sample_name || f.about.experiment_title), date: stamp(f.about.injection_date_time_stamp || f.about.experiment_date_time_stamp), method: clean(f.about.detection_method_name || f.about.administrative_comments), signals: [], spectra: null };
+    if (scans) {
+      const t = scans.map((s) => s / 60), mz = f.numbers('mass_values'), index = f.numbers('scan_index'), count = f.numbers('point_count');
+      let int = f.numbers('intensity_values'), tic = f.numbers('total_intensity');
+      if (!plain(t) || t.length < 2) fail('empty');
+      const factor = (name) => f.attr(name, 'scale_factor') || 1;
+      if (mz && int && count && mz.length === int.length) {
+        const mzFactor = factor('mass_values'), intFactor = factor('intensity_values');
+        int = int.map((v) => v * intFactor);
+        const start = new Uint32Array(t.length + 1), kept = [], keptInt = [];
+        for (let s = 0, next = 0; s < t.length; s++) {
+          const from = index?.[s] >= 0 ? index[s] : next;
+          for (let i = from; i < Math.min(from + count[s], mz.length); i++) { kept.push(mz[i] * mzFactor); keptInt.push(int[i]); }
+          next = from + count[s];
+          start[s + 1] = kept.length;
+        }
+        run.spectra = { kind: 'ms', t, start, mz: Float32Array.from(kept), int: Float32Array.from(keptInt) };
+      }
+      if (!tic || tic.length !== t.length || !tic.some((v) => v > 0)) tic = run.spectra ? total(run.spectra) : fail('empty');
+      run.signals.push({ name: 'TIC', unit: '', t, y: tic.map((v) => (Math.abs(v) < 9e36 ? v : 0)) });
+      return run;
+    }
+    const y = f.numbers('ordinate_values');
+    if (!y || y.length < 2) fail('empty');
+    const unit = clean(f.about.retention_unit).toLowerCase(), minutes = unit.startsWith('min') ? 1 : /^(ms|msec|milli)/.test(unit) ? 1 / 60000 : 1 / 60; // the standard says seconds
+    let t = f.numbers('raw_data_retention');
+    if (t?.length !== y.length || !plain(t) || t.at(-1) <= t[0]) {
+      const step = f.numbers('actual_sampling_interval')?.[0], delay = f.numbers('actual_delay_time')?.[0];
+      if (!(step > 0 && step < 9e36)) fail('noTime');
+      t = y.map((_, i) => (Math.abs(delay) < 9e36 ? delay : 0) + i * step);
+    }
+    const at = f.numbers('peak_retention_time'), names = f.texts('peak_name') ?? [];
+    run.signals.push({ name: clean(f.about.detector_name) || 'Signal', unit: clean(f.about.detector_unit), t: t.map((v) => v * minutes), y,
+      names: at ? names.map((name, i) => ({ t: at[i] * minutes, name })).filter((p) => p.name && Number.isFinite(p.t)) : [] });
+    return run;
+  }
+  function total(s) {
+    return Float64Array.from({ length: s.t.length }, (_, i) => { let sum = 0; for (let k = s.start[i]; k < s.start[i + 1]; k++) sum += s.int[k]; return sum; });
+  }
+
+  // ---------- mzML ----------
+  const fromBase64 = (s) => (Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s.replace(/\s/g, '')), (c) => c.charCodeAt(0)));
+  const TIME = { 'UO:0000010': 1 / 60, 'UO:0000028': 1 / 60000, 'UO:0000031': 1, 'MS:1000038': 1 };
+  async function mzml(text) {
+    const groups = new Map([...text.slice(0, text.search(/<(spectrumList|chromatogramList)\b/)).matchAll(/<referenceableParamGroup [^>]*id="([^"]*)"[^>]*>([\s\S]*?)<\/referenceableParamGroup>/g)].map((m) => [m[1], m[2]]));
+    const whole = (s) => s.replace(/<referenceableParamGroupRef [^>]*ref="([^"]*)"[^>]*>/g, (_, id) => groups.get(id) ?? '');
+    const has = (s, id) => s.includes(`accession="${id}"`) && new RegExp(`<cvParam[^>]*\\saccession="${id}"`).test(s);
+    const param = (s, id) => { const tag = s.match(new RegExp(`<cvParam[^>]*\\saccession="${id}"[^>]*>`))?.[0]; return tag && { value: Number(tag.match(/\svalue="([^"]*)"/)?.[1]), unit: tag.match(/unitAccession="([^"]*)"/)?.[1] }; };
+    async function array(s) {
+      if (/MS:10023(12|13|14)|MS:1002746|MS:1002747|MS:1002748/.test(s)) fail('numpress');
+      let bytes = fromBase64(s.match(/<binary>([^<]*)</)?.[1] ?? '');
+      if (has(s, 'MS:1000574') && bytes.length) bytes = await inflate(bytes, 'deflate');
+      const d = view(bytes);
+      return has(s, 'MS:1000521') ? Float64Array.from({ length: bytes.length >> 2 }, (_, i) => d.getFloat32(i * 4, true)) : Float64Array.from({ length: bytes.length >> 3 }, (_, i) => d.getFloat64(i * 8, true));
+    }
+    const arrays = (s) => [...s.matchAll(/<binaryDataArray [\s\S]*?<\/binaryDataArray>/g)].map((m) => m[0]);
+    function* parts(tag) { for (let at = text.indexOf(`<${tag} `); at >= 0;) { const end = text.indexOf(`</${tag}>`, at); if (end < 0) return; yield whole(text.slice(at, end)); at = text.indexOf(`<${tag} `, end); } }
+    const t = [], tic = [], start = [0], mz = [], int = [];
+    let centroid = true;
+    for (const s of parts('spectrum')) {
+      if ((param(s, 'MS:1000511')?.value ?? 1) > 1) continue; // fragment spectra are no part of the total
+      const time = param(s, 'MS:1000016');
+      if (!time) continue;
+      const list = arrays(s), m = list.find((a) => has(a, 'MS:1000514')), i = list.find((a) => has(a, 'MS:1000515'));
+      if (!m || !i) continue;
+      const [mv, iv] = [await array(m), await array(i)];
+      let sum = 0;
+      for (let k = 0; k < Math.min(mv.length, iv.length); k++) { if (iv[k] > 0) { mz.push(mv[k]); int.push(iv[k]); sum += iv[k]; } }
+      if (has(s, 'MS:1000128')) centroid = false;
+      t.push(time.value * (TIME[time.unit] ?? 1)); tic.push(param(s, 'MS:1000285')?.value || sum); start.push(mz.length);
+    }
+    const run = { format: 'mzML', sample: unxml(text.match(/<sample [^>]*\sname="([^"]*)"/)?.[1] ?? ''), date: clean(text.match(/<run [^>]*startTimeStamp="([^"]*)"/)?.[1]).replace('T', ' ').replace('Z', ' UTC'), method: '', signals: [], spectra: null };
+    if (t.length > 1 && plain(t)) {
+      const time = Float64Array.from(t);
+      run.spectra = { kind: 'ms', t: time, start: Uint32Array.from(start), mz: Float64Array.from(mz), int: Float32Array.from(int), centroid };
+      run.signals.push({ name: 'TIC', unit: '', t: time, y: Float64Array.from(tic) });
+    }
+    for (const s of parts('chromatogram')) {
+      if (run.signals.length >= 200) break;
+      const list = arrays(s), ta = list.find((a) => has(a, 'MS:1000595')), ya = list.find((a) => a !== ta && (has(a, 'MS:1000515') || /unitAccession="MS:1000515"/.test(a)));
+      if (!ta || !ya) continue;
+      const isTic = has(s, 'MS:1000235'), name = unxml(s.match(/\sid="([^"]*)"/)?.[1] ?? '') || 'TIC';
+      if (run.spectra && (isTic || /^TIC$/i.test(name))) continue; // already there
+      const tv = await array(ta), yv = await array(ya), unit = ta.match(/<cvParam[^>]*\saccession="MS:1000595"[^>]*>/)[0].match(/unitAccession="([^"]*)"/)?.[1];
+      if (tv.length < 2 || tv.length !== yv.length || !plain(tv)) continue;
+      run.signals.push({ name: isTic ? 'TIC' : name, unit: '', t: tv.map((v) => v * (TIME[unit] ?? 1)), y: yv });
+    }
+    if (!run.signals.length) fail('empty');
+    return run;
+  }
+
+  // ---------- text ----------
+  function decode(b) {
+    if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder('utf-16le').decode(b);
+    if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder('utf-16be').decode(b);
+    if (b.subarray(0, 4096).includes(0)) fail('unknown');
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return new TextDecoder('windows-1252').decode(b); }
+  }
+  // The comma is the decimal sign unless it separates the columns.
+  const value = (s, comma) => { s = s.trim().replace(/^"(.*)"$/, '$1').trim(); if (!s) return NaN; return Number(comma ? s.replace(',', '.') : s); };
+  const perMinute = (head) => (/\b(ms|msec|milliseconds?)\b/i.test(head) ? 1 / 60000 : /\b(s|sec|secs|seconds?|seconden)\b/i.test(head) ? 1 / 60 : /\b(min|mins|minutes?|minuten)\b/i.test(head) ? 1 : null);
+
+  // Shimadzu LabSolutions and GCsolution: named sections between square brackets.
+  function shimadzu(lines) {
+    const runs = [];
+    let run = null;
+    for (let i = 0; i < lines.length; i++) {
+      const title = lines[i].match(/^\[(.+)\]\s*$/)?.[1];
+      if (title === 'Header' || (title && !run)) runs.push(run = { format: 'Shimadzu ASCII', sample: '', date: '', method: '', signals: [], spectra: null });
+      if (!title) continue;
+      const isChrom = /Chromatogram/i.test(title), about = {};
+      let j = i + 1, sep = '\t';
+      for (; j < lines.length && !lines[j].startsWith('[') && !/^(R|Ret)\.\s?Time/i.test(lines[j]); j++) {
+        const m = lines[j].match(/^([^\t,]+)([\t,])(.*)$/);
+        if (m) { about[m[1].trim()] = m[3].trim(); sep = m[2]; }
+      }
+      if (title === 'Sample Information') { run.sample = about['Sample Name'] ?? ''; run.date = about.Acquired ?? ''; }
+      if (!isChrom || !/^(R|Ret)\.\s?Time/i.test(lines[j] ?? '')) continue;
+      const comma = sep !== ',', t = [], y = [], factor = value(about['Intensity Multiplier'] ?? '1', comma) || 1;
+      for (j++; j < lines.length; j++) {
+        const c = lines[j].split(sep), a = value(c[0], comma), v = value(c[1] ?? '', comma);
+        if (Number.isNaN(a) || Number.isNaN(v)) break;
+        t.push(a); y.push(v * factor);
+      }
+      const nm = value(about['Wavelength(nm)'] ?? '', comma);
+      if (t.length > 1) run.signals.push({ name: (title.match(/\((.+)\)/)?.[1] ?? title) + (nm ? ` ${nm} nm` : ''), unit: about['Intensity Units'] ?? '', t: Float64Array.from(t), y: Float64Array.from(y) });
+      i = j - 1;
+    }
+    const good = runs.filter((r) => r.signals.length);
+    if (!good.length) fail('empty');
+    return good;
+  }
+  // Any table with a time column: Chromeleon, Empower .arw, ChemStation .csv, Excel exports.
+  function table(lines) {
+    const seps = ['\t', ';', ',', /\s+/];
+    const cellsOf = (line, sep) => { const c = (sep instanceof RegExp ? line.trim() : line).split(sep); while (c.length > 1 && !c.at(-1).trim()) c.pop(); return c; };
+    const isRow = (c, comma) => c.length > 1 && !Number.isNaN(value(c[0], comma)) && c.slice(1).every((s) => /^\s*("?n\.?a\.?"?|)\s*$/i.test(s) || !Number.isNaN(value(s, comma))) && c.slice(1).some((s) => !Number.isNaN(value(s, comma)));
+    const sample = lines.filter((_, i) => i >= lines.length * 0.4 && i < lines.length * 0.4 + 60);
+    const [score, sep] = seps.map((s) => [sample.filter((l) => isRow(cellsOf(l, s), s !== ',')).length, s]).reduce((p, q) => (q[0] > p[0] ? q : p));
+    if (!score) fail('noTable');
+    const comma = sep !== ',';
+    let best = [0, 0], from = -1, cols = 0; // the longest stretch of rows with the same number of columns
+    for (let i = 0; i <= lines.length; i++) {
+      const c = i < lines.length ? cellsOf(lines[i], sep) : [], ok = isRow(c, comma);
+      if (from >= 0 && (!ok || c.length !== cols)) { if (i - from > best[1] - best[0]) best = [from, i]; from = -1; }
+      if (ok && from < 0) { from = i; cols = c.length; }
+    }
+    const rows = lines.slice(...best).map((l) => cellsOf(l, sep)), n = rows[0].length;
+    if (rows.length < 10) fail('noTable');
+    const unquote = (s) => clean(s).replace(/^"(.*)"$/, '$1');
+    const heads = [1, 2, 3].map((k) => lines[best[0] - k]).filter((l) => l !== undefined).map((l) => cellsOf(l, sep).map(unquote)).filter((c) => c.length === n);
+    const spectral = heads.find((c) => c.slice(2).length >= 4 && c.slice(2).every((s) => { const v = value(s, comma); return v >= 150 && v <= 1200; }));
+    const head = spectral ?? heads[0] ?? [];
+    const column = (k) => Float64Array.from(rows, (r) => value(r[k], comma));
+    let time = head.findIndex((h) => /time|tijd|minut|^rt\b|^min/i.test(h) && !/integr|step/i.test(h));
+    if (time < 0) time = 0;
+    let t = column(time), unit = perMinute((head[time] ?? '').replace(/[()[\]_/]/g, ' ')), note = null;
+    if (!plain(t) || t.at(-1) <= t[0]) fail('noTime');
+    if (!unit) { const seconds = t.at(-1) > 240; unit = seconds ? 1 / 60 : 1; note = seconds ? 'guessSeconds' : 'guessMinutes'; }
+    t = t.map((v) => v * unit);
+    // Chromeleon and Empower put their details above the table.
+    const about = {};
+    for (const l of lines.slice(0, best[0])) { const c = cellsOf(l, sep).map(unquote); if (c.length === 2) about[c[0].toLowerCase()] ??= c[1]; }
+    if (/^"?SampleName|"Channel"|"Det\. Units"/.test(lines[0])) cellsOf(lines[0], sep).forEach((k, i) => { about[unquote(k).toLowerCase()] = unquote(cellsOf(lines[1], sep)[i] ?? ''); });
+    const run = { format: 'Text', sample: about.samplename ?? about.injection ?? about.name ?? '', date: [about['injection date'], about['injection time']].filter(Boolean).join(' ') || about['inject time'] || '', method: about['instrument method'] ?? '', note, signals: [], spectra: null };
+    const others = rows[0].map((_, k) => k).filter((k) => k !== time && !/^(step|integr|#|index|scan|no\.?$|nr\.?$)/i.test(head[k] ?? ''));
+    if (spectral) {
+      const axis = others.map((k) => value(head[k], comma)), keep = others.filter((_, i) => axis[i] >= 150), data = new Float32Array(rows.length * keep.length);
+      rows.forEach((r, i) => keep.forEach((k, j) => { data[i * keep.length + j] = value(r[k], comma) || 0; }));
+      run.spectra = { kind: 'uv', t, axis: Float64Array.from(axis.filter((v) => v >= 150)), data, unit: about['det. units'] ?? about['signal unit'] ?? (lines.slice(0, best[0]).join('').includes('(mAU)') ? 'mAU' : '') };
+      return run;
+    }
+    for (const k of others) {
+      const y = column(k);
+      let last = 0;
+      for (let i = 0; i < y.length; i++) { if (Number.isNaN(y[i])) y[i] = last; else last = y[i]; }
+      let [, label, unitText] = (head[k] ?? '').match(/^(.*?)\s*[([]([^)\]]+)[)\]]$/) ?? [null, head[k] ?? '', ''];
+      const nm = Number(label);
+      if (label && nm >= 150 && nm <= 1200) label = `${nm} nm`; // ChemStation exports put only the wavelength above the column
+      const generic = !label || /^(value|intensity|signal|waarde|signaal)$/i.test(label);
+      run.signals.push({ name: (generic && others.length === 1 ? about.channel : '') || label || `Signal ${run.signals.length + 1}`, unit: unitText || about['det. units'] || about['signal unit'] || '', t, y });
+    }
+    if (!run.signals.length) fail('noTable');
+    return run;
+  }
+
+  // ---------- which kind of file ----------
+  async function parse(b) {
+    if (!b.length) fail('empty');
+    const head = latin(b, 0, Math.min(b.length, 600)), version = pascal(b, 0, false);
+    if (head.startsWith('CDF') && (b[3] === 1 || b[3] === 2)) return [aia(b)];
+    if (head.startsWith('PK\x03\x04')) return [await agilentDx(b)];
+    if (head.startsWith('\x012\0\0')) return [agilentMs(b)];
+    if (/^(8|81|30|130|179|181)$/.test(version) && b.length > 1024 && b[version.length + 1] < 32) return [agilentCh(b, version)];
+    if (/^(31|131)$/.test(version) && b[version.length + 1] < 32) return [agilentUv(b, version)];
+    if (head.startsWith('\xd0\xcf\x11\xe0')) fail('shimadzuRaw');
+    if (head.startsWith('\x01\xa1F\0i\0n\0')) fail('thermoRaw');
+    if (head.startsWith('\x89HDF')) fail('unknown');
+    if (b.length > 5e8) fail('tooBig'); // browsers cannot hold a longer text
+    const text = decode(b).replace(/^\uFEFF/, '');
+    if (/<(indexed)?mzML\b/.test(text.slice(0, 2000))) return [await mzml(text)];
+    if (/^\s*<|^\s*\{/.test(text)) fail('unknown');
+    const lines = text.split(/\r\n|\r|\n/);
+    if (lines.slice(0, 200).some((l) => /^\[(Header|.*Chromatogram.*)\]\s*$/.test(l))) return shimadzu(lines);
+    return [table(lines)];
+  }
+  async function file(name, bytes) {
+    let runs;
+    try { runs = await parse(bytes); } catch (e) { if (e instanceof RangeError) fail('cutOff'); throw e; } // a read past the end
+    return runs.map((r) => ({ name: r.sample || name.replace(/\.[^.]+$/, ''), file: name, note: null, ...r }));
+  }
+
+  // ---------- one wavelength or m/z out of the spectra ----------
+  function slice(s, at, tolerance) {
+    if (s.kind === 'uv') {
+      const w = s.axis.length;
+      let k = 0;
+      for (let i = 1; i < w; i++) if (Math.abs(s.axis[i] - at) < Math.abs(s.axis[k] - at)) k = i;
+      return { at: s.axis[k], t: s.t, y: Float64Array.from({ length: s.t.length }, (_, i) => s.data[i * w + k]) };
+    }
+    return { at, t: s.t, y: Float64Array.from({ length: s.t.length }, (_, i) => { let sum = 0; for (let k = s.start[i]; k < s.start[i + 1]; k++) if (Math.abs(s.mz[k] - at) <= tolerance + 1e-6) sum += s.int[k]; return sum; }) };
+  }
+  return { file, slice, netcdf };
+})();
+Object.assign(globalThis, { Read, ReadError });
+</script>
+<script>
+'use strict';
+// Finding and measuring peaks, and the numbers on the axes. No screen here, so test.js can run it.
+const Calc = {
+  // Moving average, twice, over 2r+1 points: keeps the place of a peak and removes the noise on it.
+  smooth(y, r) {
+    if (r < 1) return Float64Array.from(y);
+    const once = (a) => {
+      const n = a.length, out = new Float64Array(n), sum = new Float64Array(n + 1);
+      for (let i = 0; i < n; i++) sum[i + 1] = sum[i] + a[i];
+      for (let i = 0; i < n; i++) { const k = Math.min(r, i, n - 1 - i); out[i] = (sum[i + k + 1] - sum[i - k]) / (2 * k + 1); }
+      return out;
+    };
+    return once(once(y));
+  },
+  noise(y) { // spread of the steps between neighbours; peaks hardly count, because the median ignores them
+    const steps = [];
+    const every = Math.max(1, Math.floor(y.length / 20000));
+    for (let i = 1; i < y.length; i += every) steps.push(Math.abs(y[i] - y[i - 1]));
+    steps.sort((a, b) => a - b);
+    return (steps[steps.length >> 1] ?? 0) / 0.954;
+  },
+  // Every local maximum with its prominence: how far you must go down before you can climb to something higher.
+  maxima(y) {
+    const tops = [], n = y.length;
+    for (let i = 1; i < n - 1; i++) {
+      if (y[i] <= y[i - 1]) continue;
+      let j = i;
+      while (j < n - 1 && y[j + 1] === y[i]) j++;
+      if (j < n - 1 && y[j + 1] < y[i]) tops.push((i + j) >> 1);
+      i = j;
+    }
+    const side = (from, to, step) => {
+      const low = new Map(), stack = [];
+      let min = Infinity, k = from;
+      for (let i = step > 0 ? 0 : n - 1; i !== (step > 0 ? n : -1); i += step) {
+        min = Math.min(min, y[i]);
+        if (i !== tops[k]) continue;
+        let m = min;
+        while (stack.length && stack.at(-1).y <= y[i]) m = Math.min(m, stack.pop().m);
+        low.set(i, m); stack.push({ y: y[i], m });
+        min = Infinity; k += step;
+      }
+      return low;
+    };
+    const left = side(0, tops.length, 1), right = side(tops.length - 1, -1, -1);
+    return tops.map((i) => ({ i, up: y[i] - Math.max(left.get(i), right.get(i)) }));
+  },
+  // t in minutes, y the signal. smallest: percentage of the highest peak between from and to.
+  // Returns peaks with t, height, area (signal x seconds), width at half height (minutes), and the baseline under them.
+  peaks(t, y, { from = -Infinity, to = Infinity, smallest = 1 } = {}) {
+    const n = y.length;
+    if (n < 7) return [];
+    const inView = (p) => t[p.i] >= from && t[p.i] <= to;
+    const highest = (list) => list.reduce((a, b) => (b.up > (a?.up ?? 0) ? b : a), null);
+    const wide = (s, p) => { let a = p.i, b = p.i; const half = s[p.i] - p.up / 2; while (a > 0 && s[a] > half) a--; while (b < n - 1 && s[b] > half) b++; return b - a; };
+    let s = Calc.smooth(y, 1), top = highest(Calc.maxima(s).filter(inView));
+    if (!top) return [];
+    const r = Math.min(50, Math.floor(wide(s, top) / 10));
+    if (r > 1) { s = Calc.smooth(y, r); top = highest(Calc.maxima(s).filter(inView)); if (!top) return []; }
+    // In a long signal most of the maxima are noise, so the median one shows how high the noise reaches.
+    const all = Calc.maxima(s), ups = all.map((p) => p.up).sort((a, b) => a - b), ripple = all.length > 60 ? 3 * ups[ups.length >> 1] : 0;
+    // White noise that is left after smoothing: the weights of the double average have a sum of squares of about 2 / (3 x width).
+    const white = 8 * Calc.noise(y) * Math.sqrt(2 / (3 * (2 * Math.max(1, r) + 1)));
+    const least = Math.max(top.up * smallest / 100, 6 * Calc.noise(s), ripple, white);
+    const found = all.filter((p) => p.up >= least && p.up > 0 && inView(p));
+    // Walk down from each top until the signal no longer falls over the width of the peak, or the next peak begins.
+    found.forEach((p, k) => {
+      const reach = Math.max(3, Math.round(wide(s, p))), flat = Math.max(p.up * 0.002, Calc.noise(s));
+      const walk = (step, end) => {
+        let i = p.i;
+        while (i !== end) {
+          let low = s[i], at = i;
+          for (let j = 1; j <= reach && i + step * j >= 0 && i + step * j < n; j++) { const q = i + step * j; if (s[q] < low) { low = s[q]; at = q; } if (q === end) break; }
+          if (at === i || (s[i] - low <= flat && s[p.i] - s[i] > p.up * 0.5)) break;
+          i += step;
+        }
+        return end > 0 && end < n - 1 && Math.abs(end - i) <= reach / 4 ? end : i; // nearly at the valley: no gap between the peaks
+      };
+      const valley = (a, b) => { let m = a; for (let i = a; i <= b; i++) if (s[i] < s[m]) m = i; return m; };
+      p.a = walk(-1, k ? valley(found[k - 1].i, p.i) : 0);
+      p.b = walk(1, k < found.length - 1 ? valley(p.i, found[k + 1].i) : n - 1);
+    });
+    // Peaks that touch share one baseline, unless the valley between them reaches that line.
+    const line = (a, b, i) => (b === a ? s[a] : s[a] + (s[b] - s[a]) * (t[i] - t[a]) / (t[b] - t[a]));
+    const base = (list) => {
+      const a = list[0].a, b = list.at(-1).b;
+      let cut = -1, depth = 0;
+      list.slice(1).forEach((p, k) => { const over = s[p.a] - line(a, b, p.a), up = Math.min(list[k].up, p.up); if (over < up * 0.02 && over - up * 0.02 < depth) { depth = over - up * 0.02; cut = k + 1; } });
+      if (cut > 0) { base(list.slice(0, cut)); base(list.slice(cut)); } else for (const p of list) p.line = [a, b];
+    };
+    let group = [];
+    for (const p of found) { if (group.length && group.at(-1).b < p.a) { base(group); group = []; } group.push(p); }
+    if (group.length) base(group);
+    return found.map((p) => {
+      const under = (i) => line(...p.line, i);
+      let i = p.i; // the top of the signal itself, close to the top of the smoothed line
+      for (let k = Math.max(1, p.i - r - 1); k <= Math.min(n - 2, p.i + r + 1); k++) if (y[k] > y[i]) i = k;
+      const [u, v, w] = [y[i - 1], y[i], y[i + 1]], bend = u - 2 * v + w, shift = r < 2 && bend < 0 ? Math.max(-0.5, Math.min(0.5, (u - w) / (2 * bend))) : 0;
+      const at = r < 2 ? i : p.i; // with many points the smoothed top is steadier than the highest single point
+      let area = 0;
+      for (let k = p.a; k < p.b; k++) area += (y[k] - under(k) + y[k + 1] - under(k + 1)) / 2 * (t[k + 1] - t[k]) * 60;
+      const half = under(p.i) + (s[p.i] - under(p.i)) / 2;
+      const cross = (step, end) => { let k = p.i; while (k !== end && s[k] > half) k += step; const q = k - step; return s[k] > half || s[q] === s[k] ? t[k] : t[k] + (t[q] - t[k]) * (half - s[k]) / (s[q] - s[k]); };
+      return { i: at, t: t[at] + shift * (shift > 0 ? t[at + 1] - t[at] : t[at] - t[at - 1]), top: y[i], height: y[i] - under(i), area, width: cross(1, p.b) - cross(-1, p.a),
+        from: t[p.a], to: t[p.b], base: p.line.map((k) => ({ t: t[k], y: s[k] })) };
+    }).filter((p) => p.area > 0 && p.height > 0);
+  },
+  // Round numbers for an axis.
+  ticks(lo, hi, about) {
+    const span = hi - lo;
+    if (!(span > 0)) return { step: 1, at: [lo] };
+    const raw = span / about, ten = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].find((m) => m * ten >= raw * 0.999) * ten;
+    const at = [];
+    for (let k = Math.ceil(lo / step - 1e-9); k * step <= hi + step * 1e-9; k++) at.push(k * step || 0);
+    return { step, at };
+  },
+  // First index with t[i] >= x.
+  find(t, x) { let a = 0, b = t.length; while (a < b) { const m = (a + b) >> 1; if (t[m] < x) a = m + 1; else b = m; } return a; },
+  // The lowest and highest point per pixel column, so that a long run stays light without losing a peak.
+  thin(t, y, from, to, columns) {
+    const a = Math.max(0, Calc.find(t, from) - 1), b = Math.min(t.length - 1, Calc.find(t, to));
+    const out = [];
+    if (b - a <= columns * 4) { for (let i = a; i <= b; i++) out.push(i); return out; }
+    const width = (to - from) / columns;
+    for (let i = a; i <= b;) {
+      const c = Math.floor((t[i] - from) / width);
+      let lo = i, hi = i, j = i;
+      for (; j <= b && Math.floor((t[j] - from) / width) === c; j++) { if (y[j] < y[lo]) lo = j; if (y[j] > y[hi]) hi = j; }
+      out.push(...new Set([i, Math.min(lo, hi), Math.max(lo, hi), j - 1]));
+      i = j;
+    }
+    return out;
+  },
+  // The peak nearest to a known time, looked for in the whole run, so that zooming in does not change a result.
+  // A peak that is too small next to the highest one of the run gets a second chance among its neighbours.
+  peakAt(t, y, at, margin, smallest, all = Calc.peaks(t, y, { smallest })) {
+    const nearest = (list) => list.filter((p) => Math.abs(p.t - at) <= margin).sort((p, q) => Math.abs(p.t - at) - Math.abs(q.t - at))[0] ?? null;
+    return nearest(all) ?? nearest(Calc.peaks(t, y, { from: at - 10 * margin, to: at + 10 * margin, smallest }));
+  },
+
+  // ---------- calibration ----------
+  // Least squares line y = a + b x with a weight per point.
+  fit(x, y, w = x.map(() => 1)) {
+    const n = x.length, sum = (f) => x.reduce((s, _, i) => s + f(i), 0), W = sum((i) => w[i]), mx = sum((i) => w[i] * x[i]) / W, my = sum((i) => w[i] * y[i]) / W;
+    const sxx = sum((i) => w[i] * (x[i] - mx) ** 2), sxy = sum((i) => w[i] * (x[i] - mx) * (y[i] - my)), syy = sum((i) => w[i] * (y[i] - my) ** 2);
+    if (n < 3 || !(sxx > 0)) return null;
+    const b = sxy / sxx, a = my - b * mx, rest = sum((i) => w[i] * (y[i] - a - b * x[i]) ** 2);
+    return { a, b, n, W, my, sxx, r2: syy > 0 ? 1 - rest / syy : 1, s: Math.sqrt(rest / (n - 2)) };
+  },
+  // The concentration that belongs to the mean signal of m injections, with its standard error and 95% interval.
+  // ws is the weight that a standard with this concentration would have had.
+  predict(f, y, m = 1, ws = 1) {
+    const x = (y - f.a) / f.b, se = f.s / Math.abs(f.b) * Math.sqrt(1 / (ws * m) + 1 / f.W + (y - f.my) ** 2 / (f.b ** 2 * f.sxx));
+    return { x, se, half: Calc.student(f.n - 2) * se };
+  },
+  // Two-sided 95% value of Student's t for a whole number of degrees of freedom.
+  student(df) {
+    const inside = (t) => { // chance between -t and t (Abramowitz and Stegun 26.7.3 and 26.7.4)
+      const angle = Math.atan(t / Math.sqrt(df)), c = Math.cos(angle) ** 2, odd = df % 2;
+      let term = odd ? Math.cos(angle) : 1, sum = df === 1 ? 0 : term;
+      for (let k = odd ? 3 : 2; k <= df - 2; k += 2) { term *= c * (k - 1) / k; sum += term; }
+      return odd ? 2 / Math.PI * (angle + Math.sin(angle) * sum) : Math.sin(angle) * sum;
+    };
+    let lo = 0, hi = 13;
+    for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (inside(mid) < 0.95) lo = mid; else hi = mid; }
+    return hi;
+  },
+};
+globalThis.Calc = Calc;
+</script>
+<script>
+'use strict';
+// Draws the chromatograms as SVG text. The screen and the saved figure use the same code with other sizes and colours.
+const Figure = (() => {
+  const LIGHT = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647']; // checked for colour blindness in this order
+  const DARK = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
+  const DASH = ['', '6 3', '1.5 2.5', '9 3 1.5 3', '3 2', '12 4', '9 3 1.5 3 1.5 3', '4 4'];
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const wide = (s, font) => [...String(s)].reduce((w, c) => w + (/[ilj.,'|:;!()\s]/.test(c) ? 0.3 : /[mwMW%@]/.test(c) ? 0.86 : /[A-Z]/.test(c) ? 0.68 : 0.56), 0) * font; // about right for Arial
+  const cut = (s, max, font) => { s = String(s); if (wide(s, font) <= max) return s; while (s.length > 1 && wide(s + '…', font) > max) s = s.slice(0, -1); return s + '…'; };
+  const digits = (step) => Math.max(0, Math.min(6, -Math.floor(Math.log10(step) + 1e-9)));
+
+  // The style of a line: after eight colours the dashes tell the lines apart; without colour they always do.
+  const pen = (slot, o) => (o.bw ? { color: slot % 2 && slot > 7 ? '#777' : o.ink, dash: DASH[slot % 8] } : { color: o.colors[slot % 8], dash: DASH[Math.floor(slot / 8) % 8] });
+
+  // How each signal is moved and stretched before it is drawn.
+  function heights(traces, view) {
+    const each = traces.map((r) => {
+      const a = Calc.find(r.t, view.from - r.shift), b = Calc.find(r.t, view.to - r.shift + 1e-9);
+      let lo = Infinity, hi = -Infinity;
+      for (let i = a; i < b; i++) { if (r.y[i] < lo) lo = r.y[i]; if (r.y[i] > hi) hi = r.y[i]; }
+      const some = [];
+      for (let i = a, step = Math.max(1, Math.floor((b - a) / 5000)); i < b; i += step) some.push(r.y[i]);
+      some.sort((p, q) => p - q);
+      return { lo, hi, middle: some[some.length >> 1] ?? 0, some: b > a };
+    });
+    const pct = view.scale === 'pct', stack = view.mode === 'stack' && traces.length > 1;
+    const moved = each.map((e) => ({ minus: pct || stack ? e.middle : 0, times: pct ? (e.hi > e.middle ? 100 / (e.hi - e.middle) : 1) : 1 }));
+    const range = (list) => list.reduce((r, [a, b]) => [Math.min(r[0], a), Math.max(r[1], b)], [Infinity, -Infinity]);
+    const spans = each.map((e, i) => (e.some ? [(e.lo - moved[i].minus) * moved[i].times, (e.hi - moved[i].minus) * moved[i].times] : [0, 0]));
+    const tall = Math.max(...spans.map((s) => s[1])) || 1;
+    moved.forEach((m, i) => { m.plus = stack ? (traces.length - 1 - i) * tall * view.gap / 100 : 0; m.at = (v) => (v - m.minus) * m.times + m.plus; });
+    let [lo, hi] = range(spans.map((s, i) => [s[0] + moved[i].plus, s[1] + moved[i].plus]));
+    if (!(hi > lo)) { lo -= 1; hi += 1; }
+    return { moved, lo, hi, stack, pct };
+  }
+
+  // traces: [{ t, y, shift, slot, name, peaks: [{ t, top, label, base, id }] }]
+  // view: { from, to, low, high, mode: 'overlay' or 'stack', gap: %, scale: 'raw' or 'pct' }; low and high may be null
+  // o: { W, H, font, line, ink, dim, rule, surface, colors, bw, grid, title, xTitle, yTitle, legend, number(value, digits), family, alt }
+  function draw(traces, view, o) {
+    const f = o.font, out = [], h = heights(traces, view), text = (x, y, s, more = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" ${more}>${esc(s)}</text>`;
+    let top = f * 0.8;
+    if (o.title) top += f * 1.25;
+    const titleY = top - f * 0.1;
+    // legend, on as many rows as it needs
+    const rows = [[]];
+    if (o.legend && traces.length > 1) {
+      const max = o.W - f * 2;
+      let x = 0;
+      for (const r of traces) {
+        const name = cut(r.name, max - f * 3, f), w = f * 2.6 + wide(name, f) + f;
+        if (x + w > max && rows.at(-1).length) { rows.push([]); x = 0; }
+        rows.at(-1).push({ x, name, slot: r.slot }); x += w;
+      }
+      top += f * 0.4;
+    }
+    const legendTop = top;
+    if (rows[0].length) top += rows.length * f * 1.45;
+
+    // The top of the axis lies high enough for every label above its peak.
+    const bottom = o.H - f * 3.4, tall = bottom - top, lo = view.low ?? h.lo - (h.hi - h.lo) * 0.03;
+    const above = (v, size) => { const part = Math.min(0.6, size / tall); return (v - lo * part) / (1 - part); };
+    let hi = view.high ?? Math.max(above(h.hi, f * 0.6), ...traces.flatMap((r, k) => r.peaks.map((p) => (p.label ? above(h.moved[k].at(p.top), wide(p.label, f * 0.9) + f) : -Infinity))));
+    if (!(hi > lo)) hi = lo + 1;
+    // A power of ten in the title keeps the numbers on the axis short.
+    const big = Math.max(Math.abs(lo), Math.abs(hi)), ten = big >= 1e5 || big < 1e-2 ? Math.floor(Math.log10(big)) : 0, unit = 10 ** ten;
+    const yt = Calc.ticks(lo / unit, hi / unit, Math.max(2, (bottom - top) / (f * 4.5))), yd = digits(yt.step), yLabels = yt.at.map((v) => o.number(v, yd));
+    const left = h.stack ? f * 2.4 : f * 2.6 + Math.max(...yLabels.map((s) => wide(s, f))), right = o.W - f * 1.4;
+    const X = (t) => left + (t - view.from) / (view.to - view.from) * (right - left), Y = (v) => bottom - (v - lo) / (hi - lo) * (bottom - top);
+    out.push(`<rect width="${o.W}" height="${o.H}" fill="${o.surface}"/>`);
+    if (o.title) out.push(text(o.W / 2, titleY, cut(o.title, o.W - 2 * f, f * 1.15), `text-anchor="middle" font-size="${(f * 1.15).toFixed(1)}" font-weight="bold" fill="${o.ink}"`));
+    rows.forEach((row, k) => row.forEach((r) => {
+      const p = pen(r.slot, o), y = legendTop + (k + 0.65) * f * 1.45, x = f + r.x;
+      out.push(`<path d="M${x.toFixed(1)} ${(y - f * 0.32).toFixed(1)}h${(f * 2).toFixed(1)}" stroke="${p.color}" stroke-width="${o.line * 1.6}" stroke-dasharray="${p.dash}" fill="none"/>`, text(x + f * 2.5, y, r.name, `fill="${o.ink}"`));
+    }));
+    // axes
+    const xt = Calc.ticks(view.from, view.to, Math.max(2, (right - left) / (f * 6))), xd = digits(xt.step), tick = f * 0.4;
+    if (o.grid && !h.stack) out.push(`<path d="${yt.at.map((v) => `M${left.toFixed(1)} ${Y(v * unit).toFixed(1)}H${right.toFixed(1)}`).join('')}" stroke="${o.rule}" fill="none"/>`);
+    out.push(`<path d="M${left.toFixed(1)} ${top.toFixed(1)}V${bottom.toFixed(1)}H${right.toFixed(1)}${xt.at.map((v) => `M${X(v).toFixed(1)} ${bottom.toFixed(1)}v${tick.toFixed(1)}`).join('')}${h.stack ? '' : yt.at.map((v) => `M${left.toFixed(1)} ${Y(v * unit).toFixed(1)}h${(-tick).toFixed(1)}`).join('')}" stroke="${o.dim}" fill="none"/>`);
+    xt.at.forEach((v) => out.push(text(X(v), bottom + f * 1.5, o.number(v, xd), `text-anchor="middle" fill="${o.dim}"`)));
+    if (!h.stack) yt.at.forEach((v, i) => out.push(text(left - f * 0.7, Y(v * unit) + f * 0.35, yLabels[i], `text-anchor="end" fill="${o.dim}"`)));
+    out.push(text((left + right) / 2, o.H - f * 0.6, o.xTitle, `text-anchor="middle" fill="${o.ink}"`));
+    const sup = [...String(ten)].map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c] ?? '⁻').join(''), yTitle = o.yTitle + (ten && !h.stack ? ` × 10${sup}` : '');
+    out.push(text(0, 0, yTitle, `text-anchor="middle" fill="${o.ink}" transform="translate(${(f * 1.15).toFixed(1)} ${((top + bottom) / 2).toFixed(1)}) rotate(-90)"`));
+    // lines
+    const clip = `clip${o.id ?? ''}`;
+    out.push(`<clipPath id="${clip}"><rect x="${left.toFixed(1)}" y="${top.toFixed(1)}" width="${(right - left).toFixed(1)}" height="${(bottom - top + 1).toFixed(1)}"/></clipPath><g clip-path="url(#${clip})" fill="none" stroke-linejoin="round">`);
+    const edge = (v) => Math.max(-o.H, Math.min(2 * o.H, v));
+    [...traces.keys()].reverse().forEach((k) => { // the first run lies on top
+      const r = traces[k], m = h.moved[k], p = pen(r.slot, o);
+      for (const q of r.peaks) if (q.base) out.push(`<path d="${q.base.map((b, i) => `${i ? 'L' : 'M'}${X(b.t + r.shift).toFixed(1)} ${edge(Y(m.at(b.y))).toFixed(1)}`).join('')}" stroke="${o.dim}" stroke-dasharray="4 3"/>`);
+      const d = Calc.thin(r.t, r.y, view.from - r.shift, view.to - r.shift, Math.ceil((right - left) * (o.fine ?? 1))).map((i, n) => `${n ? 'L' : 'M'}${X(r.t[i] + r.shift).toFixed(2)} ${edge(Y(m.at(r.y[i]))).toFixed(2)}`).join('');
+      out.push(`<path d="${d}" stroke="${p.color}" stroke-width="${o.line}" stroke-dasharray="${p.dash}"/>`);
+    });
+    out.push('</g>');
+    // peak labels: the highest first; a label moves aside a little if there is one already, or stays away
+    const boxes = [], spots = [], lf = f * 0.9;
+    let hidden = 0;
+    const list = traces.flatMap((r, k) => r.peaks.map((p) => ({ p, k, x: X(p.t + r.shift), y: Y(h.moved[k].at(p.top)) }))).filter((q) => q.x >= left && q.x <= right && q.y >= top - 1 && q.y <= bottom + 1);
+    for (const q of list) spots.push({ trace: q.k, id: q.p.id, x: q.x, y: q.y });
+    for (const q of list.filter((v) => v.p.label).sort((a, b) => a.y - b.y)) {
+      const long = wide(q.p.label, lf), y = Math.max(q.y - f * 0.6, top + long - f * 0.8);
+      const free = (x) => x - lf / 2 >= left - lf / 2 && x + lf / 2 <= o.W && !boxes.some((b) => x - lf * 0.55 < b.x1 && x + lf * 0.55 > b.x0 && y - long < b.y1 && y > b.y0);
+      const move = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8].find((d) => free(q.x + d * lf));
+      if (move === undefined) { hidden++; continue; }
+      const x = q.x + move * lf;
+      boxes.push({ x0: x - lf * 0.55, x1: x + lf * 0.55, y0: y - long, y1: y });
+      if (move || y < q.y - f) out.push(`<path d="M${q.x.toFixed(1)} ${(q.y - f * 0.1).toFixed(1)}L${x.toFixed(1)} ${(y + f * 0.1).toFixed(1)}" stroke="${o.dim}" stroke-width="0.6" fill="none"/>`);
+      out.push(text(0, 0, q.p.label, `font-size="${lf.toFixed(1)}" fill="${o.ink}" stroke="${o.surface}" stroke-width="${(f * 0.22).toFixed(1)}" stroke-linejoin="round" paint-order="stroke" transform="translate(${(x + lf * 0.35).toFixed(1)} ${y.toFixed(1)}) rotate(-90)"`));
+    }
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${o.W} ${o.H}" width="${o.size?.[0] ?? o.W}" height="${o.size?.[1] ?? o.H}" font-family="${esc(o.family)}" font-size="${f}" role="img" aria-label="${esc(o.alt ?? '')}">${out.join('')}</svg>`;
+    return { svg, hidden, spots, left, right, top, bottom, lo, hi, toTime: (x) => view.from + (x - left) / (right - left) * (view.to - view.from), toValue: (y) => lo + (bottom - y) / (bottom - top) * (hi - lo), X, valueY: (k, v) => Y(h.moved[k].at(v)) };
+  }
+
+  // The calibration curve. points: [{ x, y }] the standards; samples: [{ x, y }] read from the line; fit: { a, b }; about: lines of text in the corner.
+  function curve(points, samples, fit, o) {
+    const f = o.font, out = [], all = [...points, ...samples], top = f * (o.title ? 3 : 1.2), bottom = o.H - f * 3.6;
+    const text = (x, y, s, more = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" ${more}>${esc(s)}</text>`;
+    const xEnd = Math.max(...all.map((p) => p.x)) * 1.06, yMax = Math.max(...all.map((p) => p.y), fit.a + fit.b * xEnd), yMin = Math.min(0, fit.a, ...all.map((p) => p.y)), yEnd = yMax + (yMax - yMin) * 0.04;
+    const yt = Calc.ticks(yMin, yEnd, Math.max(3, (bottom - top) / (f * 4))), power = Math.max(Math.abs(yEnd), Math.abs(yMin)) >= 1e5 ? Math.floor(Math.log10(yEnd)) : 0, unit = 10 ** power, d = digits(yt.step / unit);
+    const marks = yt.at.map((v) => o.number(v / unit, d)), left = f * 2.6 + Math.max(...marks.map((m) => wide(m, f))), right = o.W - f * 1.2;
+    const X = (v) => left + v / xEnd * (right - left), Y = (v) => bottom - (v - yMin) / (yEnd - yMin) * (bottom - top), xt = Calc.ticks(0, xEnd, Math.max(3, (right - left) / (f * 6))), dx = digits(xt.step);
+    const main = o.bw ? o.ink : o.colors[0], other = o.bw ? o.ink : o.colors[1];
+    out.push(`<rect width="${o.W}" height="${o.H}" fill="${o.surface}"/>`);
+    if (o.title) out.push(text(o.W / 2, f * 1.8, cut(o.title, o.W - f * 2, f * 1.15), `text-anchor="middle" font-weight="700" font-size="${(f * 1.15).toFixed(1)}" fill="${o.ink}"`));
+    if (o.grid) for (const v of yt.at) out.push(`<path d="M${left.toFixed(1)} ${Y(v).toFixed(1)}H${right.toFixed(1)}" stroke="${o.rule}"/>`);
+    out.push(`<path d="M${left.toFixed(1)} ${top.toFixed(1)}V${bottom.toFixed(1)}H${right.toFixed(1)}" fill="none" stroke="${o.dim}"/>`);
+    yt.at.forEach((v, i) => out.push(`<path d="M${(left - f * 0.35).toFixed(1)} ${Y(v).toFixed(1)}H${left.toFixed(1)}" stroke="${o.dim}"/>`, text(left - f * 0.6, Y(v) + f * 0.35, marks[i], `text-anchor="end" fill="${o.dim}"`)));
+    for (const v of xt.at) out.push(`<path d="M${X(v).toFixed(1)} ${bottom.toFixed(1)}v${(f * 0.35).toFixed(1)}" stroke="${o.dim}"/>`, text(X(v), bottom + f * 1.45, o.number(v, dx), `text-anchor="middle" fill="${o.dim}"`));
+    out.push(text((left + right) / 2, o.H - f * 0.7, o.xTitle, `text-anchor="middle" fill="${o.ink}"`), text(0, 0, o.yTitle + (power ? ` × 10${[...String(power)].map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join('')}` : ''), `text-anchor="middle" fill="${o.ink}" transform="translate(${f.toFixed(1)} ${((top + bottom) / 2).toFixed(1)}) rotate(-90)"`));
+    for (const p of samples) if (p.x > 0) out.push(`<path d="M${left.toFixed(1)} ${Y(p.y).toFixed(1)}H${X(p.x).toFixed(1)}V${bottom.toFixed(1)}" fill="none" stroke="${other}" stroke-width="1" stroke-dasharray="3 3"/>`);
+    out.push(`<path d="M${X(0).toFixed(1)} ${Y(fit.a).toFixed(1)}L${X(xEnd).toFixed(1)} ${Y(fit.a + fit.b * xEnd).toFixed(1)}" stroke="${main}" stroke-width="${o.line}" fill="none"/>`);
+    const r = f * 0.36;
+    for (const p of points) out.push(`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${r.toFixed(1)}" fill="${main}" stroke="${o.surface}"/>`);
+    for (const p of samples) if (p.x >= 0) out.push(`<path d="M${X(p.x).toFixed(1)} ${(Y(p.y) - r * 1.35).toFixed(1)}l${(r * 1.35).toFixed(1)} ${(r * 1.35).toFixed(1)}l${(-r * 1.35).toFixed(1)} ${(r * 1.35).toFixed(1)}l${(-r * 1.35).toFixed(1)} ${(-r * 1.35).toFixed(1)}z" fill="${o.surface}" stroke="${other}" stroke-width="1.6"/>`);
+    let y = top + f * 1.1;
+    if (o.legend) {
+      for (const line of o.about) { out.push(text(left + f, y, line, `fill="${o.ink}"`)); y += f * 1.5; }
+      out.push(`<circle cx="${(left + f * 1.4).toFixed(1)}" cy="${(y - f * 0.35).toFixed(1)}" r="${r.toFixed(1)}" fill="${main}"/>`, text(left + f * 2.3, y, o.names[0], `fill="${o.ink}"`));
+      if (samples.length) { y += f * 1.5; out.push(`<path d="M${(left + f * 1.4).toFixed(1)} ${(y - f * 0.35 - r * 1.35).toFixed(1)}l${(r * 1.35).toFixed(1)} ${(r * 1.35).toFixed(1)}l${(-r * 1.35).toFixed(1)} ${(r * 1.35).toFixed(1)}l${(-r * 1.35).toFixed(1)} ${(-r * 1.35).toFixed(1)}z" fill="${o.surface}" stroke="${other}" stroke-width="1.6"/>`, text(left + f * 2.3, y, o.names[1], `fill="${o.ink}"`)); }
+    }
+    return { svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${o.W} ${o.H}" width="${o.size?.[0] ?? o.W}" height="${o.size?.[1] ?? o.H}" font-family="${esc(o.family)}" font-size="${f}" role="img" aria-label="${esc(o.alt ?? '')}">${out.join('')}</svg>`, hidden: 0 };
+  }
+
+  // Tells Word and other programs how many centimetres wide the picture is.
+  function pngSize(bytes, dpi) {
+    const chunk = new Uint8Array(21), d = new DataView(chunk.buffer), perMeter = Math.round(dpi / 0.0254);
+    d.setUint32(0, 9); chunk.set([112, 72, 89, 115], 4); d.setUint32(8, perMeter); d.setUint32(12, perMeter); chunk[16] = 1;
+    let crc = ~0;
+    for (let i = 4; i < 17; i++) { crc ^= chunk[i]; for (let k = 0; k < 8; k++) crc = crc & 1 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1; }
+    d.setUint32(17, ~crc >>> 0);
+    const out = new Uint8Array(bytes.length + 21); // after the signature and the IHDR chunk, together 33 bytes
+    out.set(bytes.subarray(0, 33)); out.set(chunk, 33); out.set(bytes.subarray(33), 54);
+    return out;
+  }
+  return { draw, curve, pngSize, pen, LIGHT, DARK };
+})();
+globalThis.Figure = Figure;
+</script>
+<script>
+'use strict';
+// Invented GC-FID runs for the example button. The retention times and amounts are made up.
+globalThis.Example = {
+  runs(lang) {
+    const names = lang === 'nl' ? ['tolueen', 'ethylbenzeen', 'm/p-xyleen', 'o-xyleen', '1,2,4-trimethylbenzeen', 'naftaleen'] : ['toluene', 'ethylbenzene', 'm/p-xylene', 'o-xylene', '1,2,4-trimethylbenzene', 'naphthalene'];
+    const at = [3.42, 5.18, 5.37, 5.86, 7.94, 11.63];
+    const make = (name, seed, amounts, extra) => {
+      let s = seed;
+      const random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+      const n = 7201, t = Float64Array.from({ length: n }, (_, i) => i / 480), y = new Float64Array(n);
+      const peaks = [[1.62, 900, 0.022, 0.05], ...at.map((a, i) => [a, amounts[i], 0.016 + a * 0.0016, 0.012]), ...extra];
+      for (let i = 0; i < n; i++) {
+        y[i] = 12 + 0.35 * t[i] + (random() + random() + random() - 1.5) * 0.5;
+        for (const [m, h, w, tail] of peaks) { const d = t[i] - m; if (d > -6 * w && d < 6 * w + 12 * tail) y[i] += h * Math.exp(-0.5 * (d / (d > 0 ? w + tail * Math.min(1, d / (8 * w)) : w)) ** 2); }
+      }
+      return { name, file: '', format: 'GC-FID', sample: name, date: '', method: '', note: null, spectra: null, signals: [{ name: 'FID', unit: 'pA', t, y, names: [] }] };
+    };
+    const [standard, sample, blank] = lang === 'nl' ? ['Standaardmengsel', 'Monster A', 'Blanco'] : ['Standard mixture', 'Sample A', 'Blank'];
+    const runs = [make(standard, 11, [310, 280, 420, 260, 300, 240], []), make(sample, 23, [190, 60, 145, 75, 210, 95], [[6.71, 70, 0.028, 0.012], [9.12, 130, 0.031, 0.012], [10.3, 48, 0.033, 0.012]]), make(blank, 37, [0, 0, 0, 0, 0, 0], [[9.12, 9, 0.031, 0.012]])];
+    runs[0].signals[0].names = names.map((name, i) => ({ t: at[i], name }));
+    return runs;
+  },
+  // Five standards, two samples and an internal standard, for the calibration curve. All invented; the amount that is injected varies a little.
+  calibration(lang) {
+    const nl = lang === 'nl', names = nl ? ['tolueen', 'fluorbenzeen (IS)', 'ethylbenzeen'] : ['toluene', 'fluorobenzene (IS)', 'ethylbenzene'], at = [3.42, 4.21, 5.18];
+    const make = (name, seed, toluene, ethyl, dose) => {
+      let s = seed;
+      const random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+      const n = 3361, t = Float64Array.from({ length: n }, (_, i) => i / 480), y = new Float64Array(n);
+      const peaks = [[1.62, 900, 0.022], [at[0], 21 * toluene, 0.022], [at[1], 160, 0.023], [at[2], 19 * ethyl, 0.025]];
+      for (let i = 0; i < n; i++) {
+        y[i] = 12 + 0.35 * t[i] + (random() + random() + random() - 1.5) * 0.5;
+        for (const [m, h, w] of peaks) y[i] += dose * h * Math.exp(-0.5 * ((t[i] - m) / w) ** 2);
+      }
+      return { name, file: '', format: 'GC-FID', sample: name, date: '', method: '', note: null, spectra: null, signals: [{ name: 'FID', unit: 'pA', t, y, names: [] }] };
+    };
+    const std = nl ? 'Standaard' : 'Standard', sample = nl ? 'Monster' : 'Sample';
+    const runs = [[1, 0.97], [2, 1.05], [5, 0.94], [10, 1.02], [20, 0.99]].map(([c, dose], i) => make(`${std} ${c} mg/L`, 101 + i * 13, c, c * 0.5, dose));
+    runs.push(make(`${sample} A`, 211, 7.3, 1.9, 1.06), make(`${sample} B (1:5)`, 223, 3.1, 6.2, 0.95));
+    runs[0].signals[0].names = names.map((name, i) => ({ t: at[i], name }));
+    return { runs, conc: [1, 2, 5, 10, 20], dilution: [1, 5], target: { name: names[0], t: at[0] }, internal: { name: names[1], t: at[1] }, second: { name: names[2], t: at[2] } };
+  },
+  // The line on the start screen: every peak is a kind of file.
+  formats() {
+    const list = [['.D', 1.1, 60], ['.ch', 2.05, 92], ['.uv', 2.75, 48], ['.ms', 3.6, 74], ['.dx', 4.9, 100], ['.cdf', 6.0, 66], ['.mzML', 6.95, 84], ['.arw', 7.7, 38], ['.txt', 8.6, 56], ['.csv', 9.25, 30]];
+    const t = Float64Array.from({ length: 2001 }, (_, i) => i / 200);
+    return { t, y: t.map((x) => list.reduce((s, [, m, h]) => s + h * Math.exp(-0.5 * ((x - m) / (x > m ? 0.085 : 0.055)) ** 2), 1.5 + 0.25 * x)), list };
+  },
+};
+</script>
+<script>
+'use strict';
+// The texts of the tool. Both languages need the same keys; test.js checks that.
+globalThis.TEXT = {
+  nl: {
+    app: 'Chromatogramviewer', choose: 'Bestanden openen', folder: 'Map openen',
+    startTitle: 'Leg GC- en LC-runs over elkaar', startText: 'Sleep bestanden of een hele .D-map in dit venster. Vergelijk de runs, zet namen bij de pieken en sla een figuur op voor je verslag.',
+    example: 'Open het voorbeeld', privacy: 'Je bestanden blijven op je eigen computer.',
+    reading: '{name} wordt gelezen.', openedOne: '1 run is geopend.', opened: '{n} runs zijn geopend.', exampleOpen: 'Dit is een verzonnen voorbeeld.',
+    arrange: 'Lijnen', overlay: 'Over elkaar', stack: 'Onder elkaar', gap: 'Afstand', scale: 'Hoogte', raw: 'Zoals gemeten', pct: 'Hoogste piek 100%',
+    timeRange: 'Tijd (min)', heightRange: 'Hoogte-as', to: 'tot', whole: 'Hele run', figure: 'Figuur opslaan',
+    mixed: 'Deze lijnen hebben verschillende eenheden. Kies Hoogste piek 100% om ze eerlijk te vergelijken.',
+    hintZoom: 'Sleep over het chromatogram om in te zoomen en dubbelklik voor de hele run. Klik op een piek om het label weg te halen.', hiddenLabels: 'Labels die niet pasten: {n}. Zoom in of toon minder pieken.', nothingOn: 'Alle lijnen staan uit. Zet er een aan.',
+    lines: 'Runs en lijnen', remove: 'Run weghalen', showLine: 'Lijn tonen: {name}', lineName: 'Naam in de figuur', shift: 'Schuif', shiftLabel: 'Verschuif {name} in minuten', pickPeaks: 'Pieken', add: 'Toevoegen', addWave: 'Golflengte', addMass: 'm/z', plusMinus: 'marge',
+    spectraUv: 'Spectra van {a} tot {b} nm', spectraMs: 'Massaspectra', guessSeconds: 'Er stond geen tijdseenheid in het bestand. De tijd is gelezen als seconden.', guessMinutes: 'Er stond geen tijdseenheid in het bestand. De tijd is gelezen als minuten.', swapUnit: 'Toch de andere eenheid',
+    peaksOf: 'Pieken van {name}', savePeaks: 'Pieken opslaan (CSV)', labels: 'Label bij de piek', label_none: 'Geen', label_time: 'Tijd', label_name: 'Naam', label_both: 'Naam en tijd', label_best: 'Naam, anders tijd', smallest: 'Kleinste piek (% van hoogste)', share: 'Namen overnemen in andere runs',
+    shared: '{n} pieken in andere runs kregen een naam, op basis van dezelfde tijd (± {d} min). Controleer ze.', inFigure: 'Tonen', time: 'Tijd (min)', name: 'Naam', height: 'Hoogte', area: 'Oppervlak', areaPct: 'Opp. %', width: 'Breedte (min)', run: 'Run', line: 'Lijn', peakShow: 'Piek op {t} min tonen', peakName: 'Naam van de piek op {t} min',
+    noPeaks: 'Geen pieken in dit tijdsbereik. Kies een lagere waarde bij Kleinste piek of een ander deel van de run.', peaksNote: 'Alleen pieken in het getoonde tijdsbereik tellen mee. De streeplijn in het chromatogram is de basislijn onder het oppervlak.',
+    figTitle: 'Titel (mag leeg blijven)', figWidth: 'Breedte (cm)', figHeight: 'Hoogte (cm)', figFont: 'Letters (pt)', figLegend: 'Legenda', figBw: 'Zwart-wit met streepjes', figGrid: 'Hulplijnen', savePng: 'PNG opslaan', saveSvg: 'SVG opslaan', copyPng: 'Kopiëren',
+    copied: 'De figuur staat op het klembord.', copyFail: 'Kopiëren lukte niet. Sla de figuur op als PNG.', saved: '{name} staat bij je downloads.', outFigure: 'chromatogram', outPeaks: 'pieken.csv',
+    axisTime: 'Retentietijd (min)', axisSignal: 'Signaal', axisPct: 'Signaal (% van hoogste piek)', axisStack: 'Signaal (verschoven)', alt: 'Chromatogram met {n} lijnen',
+    exampleCal: 'Voorbeeld met ijklijn', exampleCalOpen: 'Dit is een verzonnen voorbeeld met vijf standaarden, twee monsters en een interne standaard. De ijklijn staat onderaan.',
+    cal: 'IJklijn', calIntro: 'Bereken een gehalte uit de pieken van een reeks standaarden. Open minstens drie standaarden en je monsters.', calOpen: 'IJklijn maken', calSave: 'IJklijn opslaan (CSV)', calFigure: 'Figuur van de ijklijn opslaan', calTarget: 'Stof', calInternal: 'Interne standaard', calNone: 'Geen', calBy: 'Rekenen met', calWeight: 'Weging', weight_0: 'Geen', weight_1: '1/x', weight_2: '1/x²', calUnit: 'Eenheid', calMargin: 'Tijd ± (min)',
+    calEmpty: 'Er zijn geen pieken in het getoonde deel van de run. Toon de hele run of kies bij Runs en lijnen een andere lijn.', calUse: 'Gebruik', role_standard: 'Standaard', role_sample: 'Monster', role_off: 'Niet', conc: 'Concentratie', calDilution: 'Verdund (×)', calIsArea: 'Interne st.', calResult: 'Berekend', calCheck: 'Controle', calNoPeak: 'geen piek', calNoSignal: 'geen signaal', calBelowZero: 'onder nul', calSide_above: 'boven de lijn', calSide_below: 'onder de lijn',
+    calHint: 'Het grijze getal is gemeten door dit programma. Typ er een ander getal in om dat van het instrument te gebruiken; maak het vak leeg om terug te gaan. Bij een standaard toont Controle hoeveel de berekende concentratie afwijkt.',
+    calNeed: 'Er zijn minstens drie standaarden met een verschillende concentratie en een piek nodig; nu {n}. Kies bij Gebruik Standaard en vul de concentratie in.', calFalling: 'Het signaal stijgt niet met de concentratie. Controleer de concentraties en de gekozen piek.', calZero: 'Een standaard met concentratie 0 telt niet mee bij weging.', calFew: 'De lijn heeft {n} concentraties. ICH Q2(R2) raadt er minstens vijf aan.', calOutside: 'Een monster valt buiten de lijn ({a} tot {b} {u}). Verdun het of voeg een standaard toe.', calMixed: 'Sommige getallen komen uit dit programma en andere zijn getypt. Gebruik voor alle standaarden en monsters dezelfde bron.',
+    calMean: '{name}, gemiddelde van {n} injecties: {v}', calMeanRow: '{name}, gemiddelde van {n}', calLimits: 'Geschatte detectiegrens (LOD) {a} {u} en bepalingsgrens (LOQ) {b} {u}, uit 3,3 en 10 keer de spreiding rond de lijn gedeeld door de helling.', calInterval: 'De ± is het 95%-interval uit de ijklijn. Fouten uit de monstervoorbewerking zitten er niet in.', calRatio: 'Verhouding tot interne standaard', calStandards: 'Standaarden', calSamples: 'Monsters', calAlt: 'IJklijn van {name}', calSlope: 'Helling', calIntercept: 'Snijpunt met y-as', calSignal: 'Signaal voor de lijn', calHalf: '95%-interval ±', calOff: 'Afwijking (%)', calTyped: 'Getypt', calRemark: 'Opmerking', yes: 'ja', outCal: 'ijklijn.csv', outCurve: 'ijklijn', figEquation: 'Formule en legenda',
+    useTitle: 'Zo werkt het', use: ['Open bestanden met de knoppen bovenaan of sleep ze in het venster. Meer runs toevoegen kan altijd.', 'Klik bij Runs en lijnen op Pieken om de pieken van die lijn te zien en te benoemen.', 'Bij spectra (diode array of massaspectrometer) kun je zelf een golflengte of m/z als lijn toevoegen.', 'Met Schuif leg je pieken recht als de tijd tussen runs verschilt. De tabel en de labels houden de gemeten tijd.', 'Voor een gehalte klik je onderaan op IJklijn maken. Kies de stof en geef per run aan of het een standaard of een monster is.'],
+    filesTitle: 'Bestanden', kinds: ['Agilent ChemStation en OpenLab: .D-map, .ch, .uv, .ms en .dx', 'AIA/ANDI (.cdf) en mzML (.mzML), die veel programma’s kunnen exporteren', 'Tekst: Shimadzu ASCII, Chromeleon, Waters .arw en elke tabel met een tijdkolom', 'Niet: Thermo .raw, Shimadzu .lcd, .gcd en .qgd, Waters .raw en Agilent MassHunter. Exporteer die runs als AIA (.cdf), mzML of tekst.'],
+    limits: ['Niet gevalideerd: gebruik het voor vergelijken en verslagen, niet voor zaakwerk of als vervanging van het instrumentprogramma.', 'Dezelfde retentietijd bewijst niet dat het dezelfde stof is.', 'Oppervlakken hangen af van de gekozen basislijn. Bij losse pieken lijken ze op die van het instrument; bij overlappende of kleine pieken kunnen ze sterk afwijken. Neem voor een gehalte dat telt de oppervlakken van het instrument over in de ijklijn.', 'Negatieve pieken worden getekend, maar niet gezocht.', 'Bij Hoogste piek 100% en bij lijnen onder elkaar is de middelste waarde van het signaal het nulpunt.'],
+    e_empty: 'er staat geen chromatogram in dit bestand.', e_cutOff: 'het bestand is niet compleet.', e_unknown: 'dit soort bestand wordt niet herkend.', e_noTable: 'er is geen tabel met tijd en signaal gevonden.', e_noTime: 'de tijd ontbreekt of loopt niet op.', e_tooBig: 'het bestand is te groot voor de browser.', e_numpress: 'dit mzML-bestand gebruikt numpress. Exporteer het zonder die compressie.',
+    e_shimadzuRaw: 'dit formaat, waarschijnlijk van Shimadzu (.lcd, .gcd of .qgd), kan niet worden gelezen. Exporteer de run als AIA (.cdf) of ASCII (.txt).', e_thermoRaw: 'Thermo .raw kan niet worden gelezen. Exporteer de run als AIA (.cdf) of mzML.', e_folder: 'geen leesbare runs gevonden in de map. MassHunter- en Waters-mappen kunnen niet worden gelezen; exporteer die als AIA (.cdf) of mzML.', e_other: 'openen lukte niet.',
+  },
+  en: {
+    app: 'Chromatogram Viewer', choose: 'Open files', folder: 'Open folder',
+    startTitle: 'Lay GC and LC runs over each other', startText: 'Drag files or a whole .D folder into this window. Compare the runs, name the peaks and save a figure for your report.',
+    example: 'Open the example', privacy: 'Your files stay on your own computer.',
+    reading: 'Reading {name}.', openedOne: '1 run is open.', opened: '{n} runs are open.', exampleOpen: 'This is an invented example.',
+    arrange: 'Lines', overlay: 'Overlaid', stack: 'Stacked', gap: 'Distance', scale: 'Height', raw: 'As measured', pct: 'Highest peak 100%',
+    timeRange: 'Time (min)', heightRange: 'Height axis', to: 'to', whole: 'Whole run', figure: 'Save figure',
+    mixed: 'These lines have different units. Choose Highest peak 100% for a fair comparison.',
+    hintZoom: 'Drag across the chromatogram to zoom in and double-click for the whole run. Click a peak to remove its label.', hiddenLabels: 'Labels that did not fit: {n}. Zoom in or show fewer peaks.', nothingOn: 'All lines are off. Turn one on.',
+    lines: 'Runs and lines', remove: 'Remove run', showLine: 'Show line: {name}', lineName: 'Name in the figure', shift: 'Shift', shiftLabel: 'Shift {name} in minutes', pickPeaks: 'Peaks', add: 'Add', addWave: 'Wavelength', addMass: 'm/z', plusMinus: 'margin',
+    spectraUv: 'Spectra from {a} to {b} nm', spectraMs: 'Mass spectra', guessSeconds: 'The file gave no unit of time. The time was read as seconds.', guessMinutes: 'The file gave no unit of time. The time was read as minutes.', swapUnit: 'Use the other unit',
+    peaksOf: 'Peaks of {name}', savePeaks: 'Save peaks (CSV)', labels: 'Label at the peak', label_none: 'None', label_time: 'Time', label_name: 'Name', label_both: 'Name and time', label_best: 'Name, otherwise time', smallest: 'Smallest peak (% of highest)', share: 'Copy names to other runs',
+    shared: '{n} peaks in other runs got a name, based on the same time (± {d} min). Check them.', inFigure: 'Show', time: 'Time (min)', name: 'Name', height: 'Height', area: 'Area', areaPct: 'Area %', width: 'Width (min)', run: 'Run', line: 'Line', peakShow: 'Show peak at {t} min', peakName: 'Name of the peak at {t} min',
+    noPeaks: 'No peaks in this time range. Choose a lower value for Smallest peak or another part of the run.', peaksNote: 'Only peaks in the time range on screen count. The dashed line in the chromatogram is the baseline under the area.',
+    figTitle: 'Title (may stay empty)', figWidth: 'Width (cm)', figHeight: 'Height (cm)', figFont: 'Text (pt)', figLegend: 'Legend', figBw: 'Black and white with dashes', figGrid: 'Grid lines', savePng: 'Save PNG', saveSvg: 'Save SVG', copyPng: 'Copy',
+    copied: 'The figure is on the clipboard.', copyFail: 'Copying failed. Save the figure as PNG.', saved: '{name} is in your downloads.', outFigure: 'chromatogram', outPeaks: 'peaks.csv',
+    axisTime: 'Retention time (min)', axisSignal: 'Signal', axisPct: 'Signal (% of highest peak)', axisStack: 'Signal (offset)', alt: 'Chromatogram with {n} lines',
+    exampleCal: 'Example with calibration curve', exampleCalOpen: 'This is an invented example with five standards, two samples and an internal standard. The calibration curve is at the bottom.',
+    cal: 'Calibration curve', calIntro: 'Calculate a concentration from the peaks of a series of standards. Open at least three standards and your samples.', calOpen: 'Make calibration curve', calSave: 'Save calibration (CSV)', calFigure: 'Save figure of the curve', calTarget: 'Substance', calInternal: 'Internal standard', calNone: 'None', calBy: 'Calculate with', calWeight: 'Weighting', weight_0: 'None', weight_1: '1/x', weight_2: '1/x²', calUnit: 'Unit', calMargin: 'Time ± (min)',
+    calEmpty: 'There are no peaks in the part of the run on screen. Show the whole run or choose another line under Runs and lines.', calUse: 'Use as', role_standard: 'Standard', role_sample: 'Sample', role_off: 'Not used', conc: 'Concentration', calDilution: 'Diluted (×)', calIsArea: 'Internal st.', calResult: 'Calculated', calCheck: 'Check', calNoPeak: 'no peak', calNoSignal: 'no signal', calBelowZero: 'below zero', calSide_above: 'above the curve', calSide_below: 'below the curve',
+    calHint: 'The grey number was measured by this program. Type another number to use the one from the instrument; empty the box to go back. For a standard, Check shows how far the calculated concentration is off.',
+    calNeed: 'At least three standards with different concentrations and a peak are needed; now {n}. Choose Standard under Use as and fill in the concentration.', calFalling: 'The signal does not rise with the concentration. Check the concentrations and the chosen peak.', calZero: 'A standard with concentration 0 does not count when weighting.', calFew: 'The curve has {n} concentrations. ICH Q2(R2) recommends at least five.', calOutside: 'A sample lies outside the curve ({a} to {b} {u}). Dilute it or add a standard.', calMixed: 'Some numbers come from this program and others were typed. Use the same source for all standards and samples.',
+    calMean: '{name}, mean of {n} injections: {v}', calMeanRow: '{name}, mean of {n}', calLimits: 'Estimated limit of detection (LOD) {a} {u} and of quantitation (LOQ) {b} {u}, from 3.3 and 10 times the spread around the line divided by the slope.', calInterval: 'The ± is the 95% interval from the calibration curve. It does not include errors from sample preparation.', calRatio: 'Ratio to internal standard', calStandards: 'Standards', calSamples: 'Samples', calAlt: 'Calibration curve of {name}', calSlope: 'Slope', calIntercept: 'Intercept', calSignal: 'Signal for the curve', calHalf: '95% interval ±', calOff: 'Deviation (%)', calTyped: 'Typed', calRemark: 'Remark', yes: 'yes', outCal: 'calibration.csv', outCurve: 'calibration-curve', figEquation: 'Equation and legend',
+    useTitle: 'How it works', use: ['Open files with the buttons at the top or drag them into the window. You can add more runs at any time.', 'Under Runs and lines, click Peaks to see and name the peaks of that line.', 'With spectra (diode array or mass spectrometer) you can add a wavelength or m/z of your choice as a line.', 'Shift lines up peaks when the time differs between runs. The table and the labels keep the measured time.', 'For a concentration, click Make calibration curve at the bottom. Choose the substance and say for each run whether it is a standard or a sample.'],
+    filesTitle: 'Files', kinds: ['Agilent ChemStation and OpenLab: .D folder, .ch, .uv, .ms and .dx', 'AIA/ANDI (.cdf) and mzML (.mzML), which many programs can export', 'Text: Shimadzu ASCII, Chromeleon, Waters .arw and any table with a time column', 'Not: Thermo .raw, Shimadzu .lcd, .gcd and .qgd, Waters .raw and Agilent MassHunter. Export those runs as AIA (.cdf), mzML or text.'],
+    limits: ['Not validated: use it for comparing and for reports, not for casework or instead of the instrument software.', 'The same retention time does not prove that it is the same substance.', 'Areas depend on the chosen baseline. For separate peaks they resemble those of the instrument; for overlapping or small peaks they can differ a lot. For a concentration that matters, type the areas from the instrument into the calibration.', 'Negative peaks are drawn, but not searched for.', 'With Highest peak 100% and with stacked lines, the middle value of the signal is taken as zero.'],
+    e_empty: 'there is no chromatogram in this file.', e_cutOff: 'the file is not complete.', e_unknown: 'this kind of file is not recognised.', e_noTable: 'no table with time and signal was found.', e_noTime: 'the time is missing or does not increase.', e_tooBig: 'the file is too large for the browser.', e_numpress: 'this mzML file uses numpress. Export it without that compression.',
+    e_shimadzuRaw: 'this format, probably from Shimadzu (.lcd, .gcd or .qgd), cannot be read. Export the run as AIA (.cdf) or ASCII (.txt).', e_thermoRaw: 'Thermo .raw cannot be read. Export the run as AIA (.cdf) or mzML.', e_folder: 'no readable runs found in the folder. MassHunter and Waters folders cannot be read; export those as AIA (.cdf) or mzML.', e_other: 'opening failed.',
+  },
+};
+</script>
+<script>
+'use strict';
+// The screen. Reading is in read.js, peaks in calc.js and the drawing in figure.js.
+const runs = [], lines = []; // a line is one signal of a run, with everything the person chose for it
+let chosen = null, message = null, errors = [], range = null, low = null, high = null, drawn = null, nextId = 1, exampleOpen = false;
+const look = { mode: 'overlay', gap: 100, scale: null, labels: 'best', smallest: 1 };
+const fig = { title: '', width: 16, height: 9, font: 9, legend: true, bw: false, grid: false, ...recall('figure', {}) };
+
+const shown = () => lines.filter((l) => l.on);
+const decimal = (s) => { const v = Kit.number(s); return v !== null && Number.isFinite(v) ? v : null; };
+const fixed = (v, d) => v.toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-GB', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false }).replace(/^-(?=[0.,]*$)/, '');
+const amount = (v) => fixed(v, Math.max(0, Math.min(6, 3 - Math.floor(Math.log10(Math.abs(v) || 1)))));
+const plainNumber = (v) => (v === null ? '' : String(Number(v.toPrecision(5))).replace('.', lang === 'nl' ? ',' : '.'));
+
+// ---------- names and colours ----------
+function short(name) { // 'DAD1A,Sig=210,4  Ref=off' becomes 'DAD1A 210 nm'
+  const m = name.match(/^([^,=]*?)\s*,?\s*Sig=(\d+(?:\.\d+)?)/);
+  return m ? `${m[1]} ${Number(m[2])} nm`.trim() : name;
+}
+function label(line) {
+  if (line.label) return line.label;
+  const on = line.on ? shown() : [...shown(), line], several = new Set(on.map((l) => l.run)).size > 1;
+  if (!several) return on.length > 1 ? short(line.name) : line.run.name;
+  const twice = on.some((l) => l !== line && l.run === line.run) || on.some((l) => l !== line && l.run.name === line.run.name) || new Set(on.map((l) => short(l.name))).size > 1;
+  return twice ? `${line.run.name}, ${short(line.name)}` : line.run.name;
+}
+function turn(line, on) {
+  line.on = on;
+  if (on && line.slot === null) { const used = lines.map((l) => l.slot); let s = 0; while (used.includes(s)) s++; line.slot = s; }
+  if (on && !chosen) chosen = line;
+  if (!on && chosen === line) chosen = shown()[0] ?? null;
+}
+function addLine(run, signal) {
+  const line = { id: nextId++, run, name: signal.name, unit: signal.unit, t: signal.t, y: signal.y, given: [...(signal.names ?? [])], removed: [], label: '', shift: 0, on: false, slot: null };
+  lines.push(line);
+  return line;
+}
+
+// ---------- opening ----------
+function addRun(run) {
+  const same = shown().map((l) => short(l.name)); // the signals that are on in the runs that are already open
+  runs.push(run);
+  let mine = run.signals.map((s) => addLine(run, s));
+  if (!mine.length) {
+    const s = run.spectra[0], full = s.kind === 'uv' && !(s.axis[0] <= 254 && s.axis.at(-1) >= 254);
+    mine = [addSlice(run, s, full ? s.axis[s.axis.length >> 1] : 254, 0)];
+  }
+  const alike = mine.filter((l) => same.includes(short(l.name)));
+  for (const l of alike.length ? alike : mine.slice(0, 1)) turn(l, true);
+}
+function addSlice(run, spectra, at, margin) {
+  const s = Read.slice(spectra, at, margin);
+  const line = addLine(run, { name: spectra.kind === 'uv' ? `${Number(s.at.toFixed(1))} nm` : `m/z ${Number(at.toFixed(4))}`, unit: spectra.kind === 'uv' ? spectra.unit : '', t: s.t, y: s.y });
+  line.slice = { kind: spectra.kind, at, margin }; // so that the calibration can take the same slice from other runs
+  return line;
+}
+const pause = () => new Promise((r) => { setTimeout(r); });
+async function open(list, fromFolder = false) {
+  if (exampleOpen) { runs.length = lines.length = 0; chosen = null; range = low = high = null; exampleOpen = false; forgetCal(); }
+  errors = [];
+  const before = runs.length, together = new Map();
+  for (const file of list) {
+    const path = file.where || file.webkitRelativePath || file.name, dir = path.split('/').slice(0, -1), d = dir.findIndex((p) => /\.d$/i.test(p));
+    // In a .D folder only the signals count, not the methods and reports next to them.
+    if (d >= 0 && (d !== dir.length - 1 || !/\.(ch|uv|ms)$/i.test(file.name))) continue;
+    if (fromFolder && d < 0 && !/\.(ch|uv|ms|dx|cdf|mzml|arw|txt|csv|tsv|asc)$/i.test(file.name)) continue;
+    message = ['reading', { name: file.name }];
+    $('status').textContent = t(...message);
+    await pause();
+    let found;
+    try { found = await Read.file(file.name, new Uint8Array(await file.arrayBuffer())); } catch (e) {
+      // A folder can hold anything, so only mention files that are chromatograms but cannot be opened.
+      if (!fromFolder || !['unknown', 'noTable', 'noTime', 'empty'].includes(e.code)) errors.push([file.name, `e_${e instanceof ReadError ? e.code : 'other'}`]);
+      continue;
+    }
+    for (const run of found) {
+      run.spectra = run.spectra ? [run.spectra] : [];
+      // The channels of one injection belong together: same .D folder, or same sample and moment.
+      const key = d >= 0 ? dir.join('/') : /\.(ch|uv)/.test(run.format) && run.date ? [run.sample, run.date, run.method].join('|') : null, other = key && together.get(key);
+      if (other) { other.signals.push(...run.signals); other.spectra.push(...run.spectra); if (!other.sample && run.sample) other.name = other.sample = run.sample; continue; }
+      if (d >= 0 && !run.sample) run.name = dir.at(-1).replace(/\.d$/i, '');
+      if (d >= 0) run.file = dir.at(-1);
+      if (key) together.set(key, run); else together.set(run, run);
+    }
+  }
+  for (const run of together.values()) { run.signals.sort((a, b) => (a.name < b.name ? -1 : 1)); addRun(run); }
+  if (fromFolder && !together.size && !errors.length) errors.push([list[0] ? (list[0].where || list[0].webkitRelativePath || list[0].name).split('/')[0] : '', 'e_folder']);
+  const n = runs.length;
+  message = n > before || n ? [n === 1 ? 'openedOne' : 'opened', { n }] : null;
+  if (look.labels === 'best' && runs.length === before + together.size && !before) range = null;
+  render();
+}
+// Dropped folders do not come through as files. The browser only lets us look at them during the drop itself.
+let dropped = null;
+async function unfold(entry, dir = '') {
+  if (entry.kind === 'file') { const f = await entry.getFile(); f.where = dir + entry.name; return [f]; }
+  if (entry.kind === 'directory') { const out = []; for await (const e of entry.values()) out.push(...await unfold(e, `${dir}${entry.name}/`)); return out; }
+  if (entry.isFile) { const f = await new Promise((yes, no) => { entry.file(yes, no); }); f.where = dir + entry.name; return [f]; }
+  const reader = entry.createReader(), all = [];
+  for (;;) { const some = await new Promise((yes, no) => { reader.readEntries(yes, no); }); if (!some.length) break; all.push(...some); }
+  const out = [];
+  for (const e of all) out.push(...await unfold(e, `${dir}${entry.name}/`));
+  return out;
+}
+addEventListener('drop', (e) => {
+  const items = [...(e.dataTransfer?.items ?? [])], entries = items.map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
+  // Chrome cannot list a dropped folder with the old way on a page that was opened from disk; the new way does work there.
+  dropped = entries.some((x) => x.isDirectory) ? { entries, handles: items.map((i) => i.getAsFileSystemHandle?.()) } : null;
+}, true);
+onFiles(async (files) => {
+  if (!dropped) return open(files);
+  const { entries, handles } = dropped, list = [];
+  dropped = null;
+  const ready = (await Promise.all(handles).catch(() => [])).filter(Boolean);
+  for (const e of ready.length ? ready : entries) list.push(...await unfold(e));
+  await open(list, true);
+});
+$('folder').onchange = async (e) => { const list = [...e.target.files]; e.target.value = ''; if (list.length) { seal(); await open(list, true); } };
+
+// ---------- what is on the chart ----------
+function whole() {
+  const on = shown();
+  return on.length ? { from: Math.min(...on.map((l) => l.t[0] + l.shift)), to: Math.max(...on.map((l) => l.t.at(-1) + l.shift)) } : { from: 0, to: 1 };
+}
+const units = () => [...new Set(shown().map((l) => l.unit))];
+const scale = () => look.scale ?? (units().length > 1 ? 'pct' : 'raw');
+const view = () => ({ ...(range ?? whole()), low, high, mode: look.mode, gap: look.gap, scale: scale() });
+const near = (list, p) => list.find((g) => Math.abs((g.t ?? g) - p.t) <= Math.max(0.02, p.width / 2));
+function peaksOf(line) {
+  const { from, to } = range ?? whole(), key = [from - line.shift, to - line.shift, look.smallest].join();
+  if (line.key !== key) { line.key = key; line.found = Calc.peaks(line.t, line.y, { from: from - line.shift, to: to - line.shift, smallest: look.smallest }); }
+  return line.found.map((p) => ({ ...p, name: near(line.given, p)?.name ?? '', out: !!near(line.removed, p) }));
+}
+function tag(p) {
+  const time = fixed(p.t, 2), kind = look.labels;
+  return kind === 'none' ? '' : kind === 'time' ? time : kind === 'name' ? p.name : kind === 'both' ? (p.name ? `${p.name} ${time}` : time) : p.name || time;
+}
+function traces(screen) {
+  return shown().map((l) => ({ t: l.t, y: l.y, shift: l.shift, slot: l.slot, name: label(l),
+    // Over each other only the chosen line gets labels; stacked, every line has room for its own.
+    peaks: look.mode === 'stack' || l === chosen ? peaksOf(l).filter((p) => !p.out).map((p) => ({ t: p.t, top: p.top, label: tag(p), base: screen && l === chosen ? p.base : null, id: p.t })) : [] }));
+}
+function words() {
+  const u = units(), signal = scale() === 'pct' ? t('axisPct') : `${t('axisSignal')}${u.length === 1 && u[0] ? ` (${u[0]})` : ''}`;
+  return { xTitle: t('axisTime'), yTitle: look.mode === 'stack' && shown().length > 1 ? t('axisStack') : signal, number: fixed, alt: t('alt', { n: shown().length }) };
+}
+const dark = () => { const own = document.documentElement.dataset.theme; return own ? own === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+function draw() {
+  if (!runs.length) return;
+  const on = shown(), box = $('plot'), W = box.clientWidth, H = box.clientHeight, d = dark();
+  if (!W) return;
+  $('mixed').hidden = !(units().length > 1 && scale() === 'raw' && look.mode === 'overlay');
+  drawn = on.length ? Figure.draw(traces(true), view(), { W, H, font: W < 600 ? 11 : 13, line: 1.5, ink: d ? '#efefef' : '#191919', dim: d ? '#9c9c9c' : '#666', rule: d ? '#2f2f2f' : '#e6e6e6', surface: d ? '#191919' : '#fff',
+    colors: d ? Figure.DARK : Figure.LIGHT, grid: true, legend: true, family: 'Segoe UI, system-ui, sans-serif', id: 'Screen', ...words() }) : null;
+  $('chart').innerHTML = drawn?.svg ?? ''; // figure.js escapes every name
+  $('under').textContent = !on.length ? t('nothingOn') : (drawn.hidden ? t('hiddenLabels', { n: drawn.hidden }) + ' ' : '') + t('hintZoom');
+  const v = view();
+  for (const [id, value] of [['from', Math.round(v.from * 100) / 100], ['until', Math.round(v.to * 100) / 100], ['low', low], ['high', high]]) if (document.activeElement !== $(id)) $(id).value = plainNumber(value);
+}
+
+// ---------- the lists ----------
+const pic = (line) => { const p = Figure.pen(line.slot ?? 0, { colors: dark() ? Figure.DARK : Figure.LIGHT }), span = el('span'); span.innerHTML = `<svg viewBox="0 0 35 12" aria-hidden="true"><path d="M0 6h35" stroke="${p.color}" stroke-width="3" stroke-dasharray="${p.dash}"/></svg>`; return span.firstChild; };
+function renderRuns() {
+  $('runs').replaceChildren(...runs.map((run) => {
+    const mine = lines.filter((l) => l.run === run), on = mine.filter((l) => l.on), off = mine.filter((l) => !l.on);
+    const about = [run.file, run.format, run.date, run.method].filter((s, i, a) => s && a.indexOf(s) === i).join('; ');
+    const box = el('div', { className: 'run' }, el('div', { className: 'head' }, el('div', {}, el('h3', {}, run.name), el('div', { className: 'dim' }, about)),
+      el('button', { type: 'button', className: 'small', onclick: () => { runs.splice(runs.indexOf(run), 1); for (const l of mine) { turn(l, false); lines.splice(lines.indexOf(l), 1); } message = runs.length ? [runs.length === 1 ? 'openedOne' : 'opened', { n: runs.length }] : null; if (!runs.length) { range = low = high = null; } render(); } }, t('remove'))));
+    if (run.note) box.append(el('div', { className: 'more' }, el('span', { className: 'warn' }, t(run.note)), el('button', { type: 'button', className: 'small', onclick: () => {
+      const f = run.note === 'guessSeconds' ? 60 : 1 / 60, times = new Set([...mine.map((l) => l.t), ...run.spectra.map((s) => s.t)]);
+      for (const a of times) for (let i = 0; i < a.length; i++) a[i] *= f;
+      for (const l of mine) { l.key = l.wholeKey = null; l.given = l.given.map((g) => ({ ...g, t: g.t * f })); l.removed = []; }
+      run.note = run.note === 'guessSeconds' ? 'guessMinutes' : 'guessSeconds'; range = null; render();
+    } }, t('swapUnit'))));
+    for (const l of on) {
+      const name = el('input', { type: 'text', value: l.label, placeholder: label(l), oninput: (e) => { l.label = e.target.value.trim(); draw(); renderTitle(); } });
+      name.setAttribute('aria-label', t('lineName'));
+      const shift = el('input', { type: 'text', inputMode: 'decimal', className: 'shift', value: plainNumber(l.shift), onchange: (e) => { l.shift = decimal(e.target.value) ?? 0; e.target.value = plainNumber(l.shift); draw(); renderPeaks(); if (cal.on) renderCal(); },
+        onkeydown: (e) => { const d = { ArrowUp: 0.01, ArrowDown: -0.01 }[e.key]; if (d) { e.preventDefault(); l.shift = Math.round(((decimal(e.target.value) ?? 0) + d) * 1000) / 1000; e.target.value = plainNumber(l.shift); draw(); renderPeaks(); if (cal.on) renderCal(); } } });
+      shift.setAttribute('aria-label', t('shiftLabel', { name: label(l) }));
+      const check = el('input', { type: 'checkbox', checked: true, onchange: () => { turn(l, false); render(); } });
+      check.setAttribute('aria-label', t('showLine', { name: label(l) }));
+      const pick = el('button', { type: 'button', className: 'small', onclick: () => { chosen = l; render(); $('peaks').scrollIntoView({ block: 'nearest' }); } }, t('pickPeaks'));
+      pick.setAttribute('aria-pressed', String(l === chosen));
+      box.append(el('div', { className: `line${l === chosen ? ' chosen' : ''}` }, check, pic(l), name, el('label', { className: 'move' }, t('shift'), shift), pick));
+    }
+    if (off.length) box.append(el('div', { className: 'off' }, ...off.map((l) => el('button', { type: 'button', onclick: () => { turn(l, true); render(); } }, `+ ${short(l.name)}`))));
+    for (const s of run.spectra) {
+      const uv = s.kind === 'uv', at = el('input', { type: 'text', inputMode: 'decimal' }), margin = el('input', { type: 'text', inputMode: 'decimal', value: plainNumber(0.5) });
+      at.setAttribute('aria-label', t(uv ? 'addWave' : 'addMass')); margin.setAttribute('aria-label', t('plusMinus'));
+      const add = () => { const v = decimal(at.value), m = decimal(margin.value) ?? 0.5; if (v === null || v <= 0) return at.focus(); turn(addSlice(run, s, v, Math.abs(m)), true); render(); };
+      at.onkeydown = margin.onkeydown = (e) => { if (e.key === 'Enter') add(); };
+      box.append(el('div', { className: 'more' }, el('span', {}, uv ? t('spectraUv', { a: num(s.axis[0], 0), b: num(s.axis.at(-1), 0) }) : t('spectraMs')), at, ...(uv ? ['nm'] : ['±', margin]), el('button', { type: 'button', className: 'small', onclick: add }, t('add'))));
+    }
+    return box;
+  }));
+}
+function renderTitle() { $('peaksTitle').textContent = chosen ? t('peaksOf', { name: label(chosen) }) : ''; }
+function renderPeaks() {
+  $('peaks').hidden = !chosen;
+  renderTitle();
+  if (!chosen) return;
+  const list = peaksOf(chosen), sum = list.reduce((s, p) => s + (p.out ? 0 : p.area), 0);
+  $('areaHead').textContent = `${t('area')} (${chosen.unit ? chosen.unit + '·' : ''}s)`;
+  $('noPeaks').hidden = list.length > 0;
+  $('share').disabled = !list.some((p) => p.name) || shown().length < 2;
+  $('savePeaks').disabled = !shown().length;
+  $('rows').replaceChildren(...list.map((p) => {
+    const at = fixed(p.t, 3), check = el('input', { type: 'checkbox', checked: !p.out, onchange: () => { flip(chosen, p); } });
+    check.setAttribute('aria-label', t('peakShow', { t: at }));
+    const name = el('input', { type: 'text', value: p.name, oninput: (e) => { rename(chosen, p, e.target.value.trim()); draw(); if (cal.on) calSoon(); $('share').disabled = !peaksOf(chosen).some((q) => q.name) || shown().length < 2; } });
+    name.setAttribute('aria-label', t('peakName', { t: at }));
+    return el('tr', { className: p.out ? 'out' : '' }, el('td', {}, check), el('td', { className: 'n' }, at), el('td', {}, name), ...[amount(p.height), amount(p.area), p.out ? '' : fixed(p.area / sum * 100, 1), fixed(p.width, 3)].map((s) => el('td', { className: 'n' }, s)));
+  }));
+}
+function rename(line, p, name) {
+  line.given = line.given.filter((g) => !near([g], p)); if (name) line.given.push({ t: p.t, name });
+  const g = cal.targets.find((q) => q.signal === short(line.name) && Math.abs(q.t - p.t - line.shift) <= cal.margin);
+  if (g) g.name = name;
+}
+function flip(line, p) {
+  const back = near(line.removed, p) !== undefined;
+  line.removed = back ? line.removed.filter((r) => !near([r], p)) : [...line.removed, p.t];
+  draw(); renderPeaks();
+}
+function render() { // called at the start and after every larger change; also by kit.js after a change of language
+  const some = runs.length > 0;
+  $('start').hidden = some;
+  $('work').hidden = !some;
+  $('clear').disabled = !some && !errors.length;
+  $('status').textContent = message ? t(...message) : '';
+  $('errors').hidden = !errors.length;
+  $('errors').replaceChildren(...errors.map(([name, why]) => el('li', {}, `${name}: ${t(why)}`)));
+  for (const id of ['use', 'kinds']) $(id).replaceChildren(...TEXT[lang][id === 'use' ? 'use' : 'kinds'].map((s) => el('li', {}, s)));
+  if (!some) return renderStart();
+  for (const r of document.querySelectorAll('[name=mode]')) r.checked = r.value === look.mode;
+  for (const r of document.querySelectorAll('[name=scale]')) r.checked = r.value === scale();
+  $('gap').value = look.gap;
+  $('gapField').hidden = look.mode !== 'stack';
+  $('labels').replaceChildren(...['best', 'time', 'name', 'both', 'none'].map((k) => el('option', { value: k, selected: k === look.labels }, t('label_' + k))));
+  $('smallest').value = plainNumber(look.smallest);
+  draw(); renderRuns(); renderPeaks(); renderCal();
+  if ($('export').open) preview();
+}
+function renderStart() {
+  const { t: x, y, list } = Example.formats(), W = Math.max(360, $('formats').clientWidth || 1200), H = W < 700 ? 190 : 270, X = (v) => v / 10 * W, Y = (v) => H - 14 - v / 128 * (H - 20), size = W < 700 ? 12 : 19;
+  $('formats').innerHTML = `<svg viewBox="0 0 ${W} ${H}" font-size="${size}"><path class="draw" pathLength="1" d="${[...x].map((v, i) => `${i ? 'L' : 'M'}${X(v).toFixed(1)} ${Y(y[i]).toFixed(1)}`).join('')}" fill="none" stroke="var(--pen)" stroke-width="2.2" stroke-linejoin="round"/>${list.map(([s, m, h]) => `<text x="${X(m).toFixed(1)}" y="${(Y(h + 2) - size * 0.5).toFixed(1)}" text-anchor="middle" fill="var(--ink)">${s}</text>`).join('')}</svg>`;
+}
+
+// ---------- the controls above the chart ----------
+for (const r of document.querySelectorAll('[name=mode]')) r.onchange = () => { look.mode = r.value; low = high = null; render(); };
+for (const r of document.querySelectorAll('[name=scale]')) r.onchange = () => { look.scale = r.value; low = high = null; render(); };
+$('gap').oninput = () => { look.gap = Number($('gap').value); draw(); };
+function setRange(from, to) {
+  const all = whole();
+  from = Math.max(all.from, from); to = Math.min(all.to, to);
+  if (to - from > (all.to - all.from) * 1e-4) range = from <= all.from && to >= all.to ? null : { from, to };
+  draw(); renderPeaks();
+}
+$('from').onchange = $('until').onchange = () => { const v = view(); document.activeElement?.blur(); setRange(decimal($('from').value) ?? v.from, decimal($('until').value) ?? v.to); };
+$('low').onchange = $('high').onchange = () => { low = decimal($('low').value); high = decimal($('high').value); if (low !== null && high !== null && high <= low) high = null; document.activeElement?.blur(); draw(); };
+const reset = () => { range = low = high = null; draw(); renderPeaks(); };
+$('whole').onclick = reset;
+$('labels').onchange = () => { look.labels = $('labels').value; draw(); };
+$('smallest').onchange = () => { look.smallest = Math.min(100, Math.max(0, decimal($('smallest').value) ?? 1)); $('smallest').value = plainNumber(look.smallest); draw(); renderPeaks(); if (cal.on) renderCal(); };
+$('share').onclick = () => {
+  const margin = 0.05, named = peaksOf(chosen).filter((p) => p.name && !p.out);
+  let n = 0;
+  for (const l of shown()) if (l !== chosen) for (const p of peaksOf(l)) {
+    const q = named.filter((k) => Math.abs(k.t + chosen.shift - p.t - l.shift) <= margin).sort((a, b) => Math.abs(a.t + chosen.shift - p.t - l.shift) - Math.abs(b.t + chosen.shift - p.t - l.shift))[0];
+    if (q && !p.name) { rename(l, p, q.name); n++; }
+  }
+  message = ['shared', { n, d: fixed(margin, 2) }];
+  render();
+};
+$('savePeaks').onclick = () => download(t('outPeaks'), Kit.toCsv([['run', 'line', 'time', 'name', 'height', 'area', 'areaPct', 'width'].map((k) => t(k)), ...shown().flatMap((l) => {
+  const list = peaksOf(l).filter((p) => !p.out), sum = list.reduce((s, p) => s + p.area, 0), r = (v, d) => Number(v.toPrecision(d));
+  return list.map((p) => [l.run.name, short(l.name) + (l.unit ? ` (${l.unit})` : ''), Number(p.t.toFixed(4)), p.name, r(p.height, 6), r(p.area, 6), Number((p.area / sum * 100).toFixed(2)), Number(p.width.toFixed(4))]);
+})], lang));
+
+// ---------- mouse and touch on the chart ----------
+let drag = null;
+const spot = (e) => { const b = $('plot').getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+$('plot').onpointerdown = (e) => { if (!drawn || e.button) return; const [x, y] = spot(e); drag = { x, y, moved: false }; $('plot').setPointerCapture(e.pointerId); };
+$('plot').onpointermove = (e) => {
+  if (!drawn) return;
+  const [x, y] = spot(e), inside = x >= drawn.left && x <= drawn.right;
+  if (drag) {
+    if (Math.hypot(x - drag.x, y - drag.y) > 5) drag.moved = true;
+    const clampX = (v) => Math.max(drawn.left, Math.min(drawn.right, v)), clampY = (v) => Math.max(drawn.top, Math.min(drawn.bottom, v)), flat = Math.abs(y - drag.y) < 40;
+    const [a, b] = [clampX(Math.min(x, drag.x)), clampX(Math.max(x, drag.x))], [c, d] = flat ? [drawn.top, drawn.bottom] : [clampY(Math.min(y, drag.y)), clampY(Math.max(y, drag.y))];
+    drag.box = { a, b, c, d, flat };
+    $('band').hidden = !drag.moved;
+    Object.assign($('band').style, { left: `${a}px`, width: `${b - a}px`, top: `${c}px`, height: `${d - c}px` });
+    $('tip').hidden = true;
+    return;
+  }
+  $('tip').hidden = !inside;
+  if (!inside) return;
+  const at = drawn.toTime(x);
+  $('tip').style.left = `${x}px`;
+  $('tip').classList.toggle('left', x > $('plot').clientWidth * 0.6);
+  $('tip').replaceChildren(el('div', {}, el('b', {}, `${fixed(at, 3)} min`), ...shown().slice(0, 12).map((l) => {
+    const own = at - l.shift, k = Calc.find(l.t, own), i = k > 0 && (k === l.t.length || own - l.t[k - 1] < l.t[k] - own) ? k - 1 : k, mark = el('i');
+    mark.style.background = Figure.pen(l.slot, { colors: dark() ? Figure.DARK : Figure.LIGHT }).color;
+    return el('div', {}, mark, own < l.t[0] || own > l.t.at(-1) ? `${label(l)}` : `${label(l)}: ${amount(l.y[i])} ${l.unit}`);
+  })));
+  for (const d of $('tip').querySelectorAll('div div')) d.style.cssText = 'position:static;border:0;padding:0;background:none';
+};
+$('plot').onpointerleave = () => { $('tip').hidden = true; };
+$('plot').onpointercancel = () => { drag = null; $('band').hidden = true; };
+$('plot').onpointerup = (e) => {
+  const d = drag;
+  drag = null;
+  $('band').hidden = true;
+  if (!d || !drawn) return;
+  if (d.moved && d.box) {
+    if (d.box.b - d.box.a < 4) return;
+    if (!d.box.flat) { high = drawn.toValue(d.box.c); low = drawn.toValue(d.box.d); }
+    return setRange(drawn.toTime(d.box.a), drawn.toTime(d.box.b));
+  }
+  if (e.detail > 1) return;
+  const [x, y] = spot(e), on = shown(), hit = drawn.spots.map((s) => ({ s, d: Math.abs(s.x - x) + (y > s.y ? Math.max(0, y - s.y - 12) : 0) })).filter((h) => h.d < 9).sort((a, b) => a.d - b.d)[0];
+  if (hit) { const l = on[hit.s.trace], p = peaksOf(l).find((q) => q.t === hit.s.id); if (p) flip(l, p); }
+};
+$('plot').ondblclick = reset;
+new ResizeObserver(() => { if (!runs.length) return renderStart(); draw(); if (cal.on && !$('calRows').contains(document.activeElement)) renderCal(); }).observe($('plot').parentElement.parentElement.parentElement);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => render());
+
+// ---------- the figure for the report ----------
+const CM = 96 / 2.54;
+let subject = 'runs'; // or 'curve'
+function figureSvg() {
+  const W = fig.width * CM, H = fig.height * CM, o = { W: Math.round(W * 10) / 10, H: Math.round(H * 10) / 10, size: [`${fig.width}cm`, `${fig.height}cm`], font: fig.font * 96 / 72, line: 1.2, ink: '#191919', dim: '#444', rule: '#ddd', surface: '#fff', colors: Figure.LIGHT, bw: fig.bw, grid: fig.grid, legend: fig.legend, title: fig.title, family: 'Arial, Helvetica, sans-serif', fine: 3, id: 'Figure' };
+  return subject === 'curve' ? curveSvg(calibrate(), o) : Figure.draw(traces(false), view(), { ...o, ...words() });
+}
+function preview() {
+  const { svg, hidden } = figureSvg();
+  $('preview').innerHTML = svg;
+  $('exportState').textContent = hidden ? t('hiddenLabels', { n: hidden }) : '';
+}
+function openExport(what) {
+  subject = what;
+  $('figLegendText').textContent = t(what === 'curve' ? 'figEquation' : 'figLegend');
+  for (const [id, k] of [['figWidth', 'width'], ['figHeight', 'height'], ['figFont', 'font']]) $(id).value = plainNumber(fig[k]);
+  $('figTitle').value = fig.title; $('figLegend').checked = fig.legend; $('figBw').checked = fig.bw; $('figGrid').checked = fig.grid;
+  preview();
+  $('copyPng').hidden = !(navigator.clipboard?.write && globalThis.ClipboardItem);
+  $('export').showModal();
+}
+$('figure').onclick = () => openExport('runs');
+const keep = () => { const { title, ...rest } = fig; remember('figure', rest); preview(); }; // a title can be private, so it is not stored
+$('figTitle').oninput = () => { fig.title = $('figTitle').value.trim(); preview(); };
+for (const [id, k, min, max] of [['figWidth', 'width', 6, 60], ['figHeight', 'height', 4, 60], ['figFont', 'font', 5, 30]]) $(id).onchange = () => { fig[k] = Math.min(max, Math.max(min, decimal($(id).value) ?? fig[k])); $(id).value = plainNumber(fig[k]); keep(); };
+for (const [id, k] of [['figLegend', 'legend'], ['figBw', 'bw'], ['figGrid', 'grid']]) $(id).onchange = () => { fig[k] = $(id).checked; keep(); };
+async function png() {
+  const dpi = 300, image = new Image(), canvas = el('canvas', { width: Math.round(fig.width / 2.54 * dpi), height: Math.round(fig.height / 2.54 * dpi) }), c = canvas.getContext('2d');
+  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(figureSvg().svg)}`;
+  await image.decode();
+  c.fillStyle = '#fff'; c.fillRect(0, 0, canvas.width, canvas.height); c.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise((r) => { canvas.toBlob(r, 'image/png'); });
+  return new Blob([Figure.pngSize(new Uint8Array(await blob.arrayBuffer()), dpi)], { type: 'image/png' });
+}
+const done = (name) => { $('exportState').textContent = t('saved', { name }); };
+$('savePng').onclick = async () => { const name = `${t(subject === 'curve' ? 'outCurve' : 'outFigure')}.png`; download(name, await png(), 'image/png'); done(name); };
+$('saveSvg').onclick = () => { const name = `${t(subject === 'curve' ? 'outCurve' : 'outFigure')}.svg`; download(name, figureSvg().svg, 'image/svg+xml'); done(name); };
+$('copyPng').onclick = async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': png() })]); $('exportState').textContent = t('copied'); } catch { $('exportState').textContent = t('copyFail'); } };
+
+$('example').onclick = () => { for (const r of Example.runs(lang)) { r.spectra = []; addRun(r); } exampleOpen = true; message = ['exampleOpen']; look.mode = 'stack'; range = { from: 2.5, to: 13 }; render(); };
+</script>
+<script>
+'use strict';
+// The screen of the calibration curve. The arithmetic is in calc.js, the drawing in figure.js.
+// A target is a substance or an internal standard: { signal, slice, unit, t, name }, with t on the shifted time axis.
+const cal = { on: false, targets: [], target: null, internal: null, margin: 0.05, by: 'area', weight: 0, unit: 'mg/L', rows: new Map(), typed: new Map(), conc: new Map() };
+const calRow = (run) => { if (!cal.rows.has(run)) cal.rows.set(run, { role: 'sample', dilution: 1 }); return cal.rows.get(run); };
+const own = (map, run) => { if (!map.has(run)) map.set(run, new Map()); return map.get(run); };
+const targetName = (g) => g.name || `${fixed(g.t, 2)} min`;
+const sameTarget = (g, h) => g.signal === h.signal && ((g.name && g.name === h.name) || Math.abs(g.t - h.t) <= cal.margin);
+const round2 = (v) => fixed(v, Math.max(0, Math.min(8, 1 - Math.floor(Math.log10(Math.abs(v) || 1))))); // two digits that count
+
+// ---------- which peak in which run ----------
+function lineFor(run, target) {
+  const mine = lines.filter((l) => l.run === run);
+  if (target.slice) {
+    const { kind, at, margin } = target.slice, spectra = run.spectra.find((s) => s.kind === kind);
+    return mine.find((l) => l.slice?.kind === kind && l.slice.at === at && l.slice.margin === margin) ?? (spectra ? addSlice(run, spectra, at, margin) : null);
+  }
+  const unit = mine.filter((l) => !l.slice && l.unit === target.unit);
+  return unit.find((l) => short(l.name) === target.signal) ?? (run.signals.length === 1 ? unit[0] : null) ?? null; // with one signal per file the name does not matter
+}
+function measure(run, target) { // { value, typed, peak, why }
+  const typed = own(cal.typed, run).get(target)?.[cal.by] ?? null, line = lineFor(run, target);
+  let peak = null;
+  if (line) {
+    if (line.wholeKey !== look.smallest) { line.wholeKey = look.smallest; line.whole = Calc.peaks(line.t, line.y, { smallest: look.smallest }); }
+    peak = Calc.peakAt(line.t, line.y, target.t - line.shift, cal.margin, look.smallest, line.whole);
+  }
+  return { value: typed ?? peak?.[cal.by] ?? null, typed, peak, why: peak ? null : line ? 'calNoPeak' : 'calNoSignal' };
+}
+
+// ---------- the result ----------
+function calibrate() {
+  const { target, internal } = cal, weigh = (x) => (cal.weight ? x ** -cal.weight : 1);
+  const rows = runs.map((run) => {
+    const { role, dilution } = calRow(run), a = measure(run, target), b = internal && measure(run, internal);
+    const y = a.value === null || (b && !(b.value > 0)) ? null : b ? a.value / b.value : a.value;
+    return { run, role, dilution, a, b, y, conc: own(cal.conc, run).get(target) ?? null };
+  });
+  const given = rows.filter((r) => r.role === 'standard' && r.conc !== null && r.y !== null), used = given.filter((r) => !cal.weight || r.conc > 0);
+  const levels = new Set(used.map((r) => r.conc)).size, fit = levels >= 3 ? Calc.fit(used.map((r) => r.conc), used.map((r) => r.y), used.map((r) => weigh(r.conc))) : null;
+  const out = { rows, used, fit: fit?.b > 0 ? fit : null, notes: [], groups: [] };
+  if (!fit) { out.notes.push(['calNeed', { n: levels }]); return out; }
+  if (!out.fit) { out.notes.push(['calFalling']); return out; }
+  const lo = Math.min(...used.map((r) => r.conc)), hi = Math.max(...used.map((r) => r.conc)), read = (y, m) => { const x = (y - fit.a) / fit.b; return Calc.predict(fit, y, m, x > 0 ? weigh(x) : cal.weight ? NaN : 1); };
+  Object.assign(out, { lo, hi, limit: cal.weight ? null : { lod: 3.3 * fit.s / fit.b, loq: 10 * fit.s / fit.b } });
+  for (const r of rows) {
+    if (r.y === null) continue;
+    if (r.role === 'standard' && r.conc !== null) { r.back = (r.y - fit.a) / fit.b; r.off = r.conc > 0 ? (r.back / r.conc - 1) * 100 : null; }
+    if (r.role === 'sample') Object.assign(r, read(r.y, 1), { outside: null });
+    if (r.role === 'sample') r.outside = r.x > hi ? 'above' : r.x < lo ? 'below' : null;
+  }
+  const samples = rows.filter((r) => r.role === 'sample' && r.y !== null);
+  for (const r of samples) {
+    const twins = samples.filter((q) => q.run.name === r.run.name && q.dilution === r.dilution);
+    if (twins.length > 1 && twins[0] === r) out.groups.push({ name: r.run.name, n: twins.length, dilution: r.dilution, ...read(twins.reduce((s, q) => s + q.y, 0) / twins.length, twins.length) });
+  }
+  if (given.length > used.length) out.notes.push(['calZero']);
+  if (levels < 5) out.notes.push(['calFew', { n: levels }]);
+  if (samples.some((r) => r.outside)) out.notes.push(['calOutside', { a: amount(lo), b: amount(hi), u: cal.unit }]);
+  const all = [...used, ...samples].flatMap((r) => (r.b ? [r.a, r.b] : [r.a]));
+  if (all.some((m) => m.typed !== null) && all.some((m) => m.typed === null)) out.notes.push(['calMixed']);
+  return out;
+}
+const signalTitle = () => (cal.internal ? t('calRatio') : `${t(cal.by)}${cal.target.unit ? ` (${cal.target.unit}${cal.by === 'area' ? '·s' : ''})` : cal.by === 'area' ? ' (s)' : ''}`);
+const tiny = (v) => (v !== 0 && Math.abs(v) < 0.001 ? v.toExponential(3).replace('.', lang === 'nl' ? ',' : '.') : amount(v));
+const equation = (f) => `y = ${tiny(f.b)}·x ${f.a < 0 ? '−' : '+'} ${tiny(Math.abs(f.a))}`;
+const quality = (f) => `R² = ${fixed(Math.floor(f.r2 * 1e5) / 1e5, 5)}; n = ${f.n}`;
+function curveSvg(result, o) {
+  const samples = result.rows.filter((r) => r.role === 'sample' && r.y !== null).map((r) => ({ x: r.x, y: r.y }));
+  return Figure.curve(result.used.map((r) => ({ x: r.conc, y: r.y })), samples, result.fit, { number: fixed, xTitle: `${t('conc')}${cal.unit ? ` (${cal.unit})` : ''}`, yTitle: signalTitle(), about: [equation(result.fit), quality(result.fit)], names: [t('calStandards'), t('calSamples')], alt: t('calAlt', { name: targetName(cal.target) }), ...o });
+}
+
+// ---------- on the page ----------
+function choices() { // the peaks of the run that was chosen last (or, if it has none, of the first run that does), and every substance that was chosen before
+  const list = [...cal.targets], on = shown(), from = [chosen?.run, ...runs].find((run) => on.some((l) => l.run === run && peaksOf(l).length));
+  for (const l of on.filter((q) => q.run === from)) for (const p of peaksOf(l)) {
+    const g = { signal: short(l.name), slice: l.slice ?? null, unit: l.unit, t: p.t + l.shift, name: p.name, size: p.height };
+    const known = list.find((h) => sameTarget(g, h));
+    if (!known) list.push(g); else if (g.name && !known.name) known.name = g.name;
+  }
+  return list.sort((a, b) => (a.signal === b.signal ? a.t - b.t : a.signal < b.signal ? -1 : 1));
+}
+function pickTarget(g) { if (g && !cal.targets.includes(g)) cal.targets.push(g); return g; }
+let waiting = 0;
+const calSoon = () => { clearTimeout(waiting); waiting = setTimeout(renderCal); }; // first the browser moves the focus to the next box
+function box(key, value, props) {
+  const e = el('input', { type: 'text', inputMode: 'decimal', value: value === null ? '' : plainNumber(value), ...props });
+  e.dataset.k = key;
+  return e;
+}
+function renderCal() {
+  $('cal').hidden = false;
+  $('calOpen').hidden = cal.on; $('calWork').hidden = !cal.on; $('calSave').hidden = !cal.on; $('calIntro').hidden = cal.on;
+  if (!cal.on) return;
+  const list = choices();
+  if (!cal.target) cal.target = pickTarget(list.find((g) => g.name) ?? [...list].sort((a, b) => b.size - a.size)[0] ?? null);
+  const several = new Set(list.map((g) => g.signal)).size > 1, option = (g, now) => el('option', { value: String(list.indexOf(g)), selected: g === now }, several ? `${targetName(g)}, ${g.signal}` : targetName(g));
+  $('calTarget').replaceChildren(...list.filter((g) => g !== cal.internal).map((g) => option(g, cal.target)));
+  $('calInternal').replaceChildren(el('option', { value: '', selected: !cal.internal }, t('calNone')), ...list.filter((g) => g !== cal.target).map((g) => option(g, cal.internal)));
+  $('calTarget').onchange = () => { cal.target = pickTarget(list[$('calTarget').value]); renderCal(); };
+  $('calInternal').onchange = () => { const v = $('calInternal').value; cal.internal = v === '' ? null : pickTarget(list[v]); renderCal(); };
+  $('calBy').replaceChildren(...['area', 'height'].map((k) => el('option', { value: k, selected: k === cal.by }, t(k))));
+  $('calWeight').replaceChildren(...[0, 1, 2].map((k) => el('option', { value: k, selected: k === cal.weight }, t('weight_' + k))));
+  if (document.activeElement !== $('calUnit')) $('calUnit').value = cal.unit;
+  $('calMargin').value = plainNumber(cal.margin);
+  $('calEmpty').hidden = !!cal.target; $('calBody').hidden = !cal.target;
+  $('calSave').disabled = $('calFigure').disabled = true;
+  if (!cal.target) return;
+
+  const result = calibrate(), focus = document.activeElement?.dataset?.k, IS = !!cal.internal, u = cal.unit;
+  $('calHead').replaceChildren(...[['run'], ['calUse'], ['conc', u, 1], ['calDilution', '', 1], ['time', '', 1], [cal.by, '', 1], ...(IS ? [['calIsArea', '', 1]] : []), ['calResult', u, 1], ['calCheck', '', 1]].map(([k, unit, n]) => el('th', { className: n ? 'n' : '' }, t(k) + (unit ? ` (${unit})` : ''))));
+  const cell = (kid, n = true) => el('td', { className: n ? 'n' : '' }, kid ?? '');
+  $('calRows').replaceChildren(...result.rows.map((r, i) => {
+    const row = calRow(r.run), role = el('select', { onchange: () => { row.role = role.value; calSoon(); } }, ...['standard', 'sample', 'off'].map((k) => el('option', { value: k, selected: k === r.role }, t('role_' + k))));
+    role.dataset.k = `role${i}`; role.setAttribute('aria-label', `${t('calUse')}: ${r.run.name}`);
+    const conc = box(`conc${i}`, r.conc, { onchange: () => { const v = decimal(conc.value); own(cal.conc, r.run).set(cal.target, v !== null && v >= 0 ? v : null); calSoon(); } });
+    conc.setAttribute('aria-label', `${t('conc')}: ${r.run.name}`);
+    const dilution = box(`dil${i}`, r.dilution, { onchange: () => { const v = decimal(dilution.value); row.dilution = v > 0 ? v : 1; calSoon(); } });
+    dilution.setAttribute('aria-label', `${t('calDilution')}: ${r.run.name}`);
+    const area = (m, target, key, label) => {
+      const e = box(`${key}${i}`, m.typed, { placeholder: m.peak ? amount(m.peak[cal.by]) : t(m.why), onchange: () => { const v = decimal(e.value), map = own(cal.typed, r.run); map.set(target, { ...map.get(target), [cal.by]: v !== null && v >= 0 ? v : null }); calSoon(); } });
+      e.setAttribute('aria-label', `${label}: ${r.run.name}`);
+      return e;
+    };
+    const sample = r.role === 'sample' && r.x !== undefined, value = !sample ? r.back !== undefined ? amount(r.back) : '' : r.x <= 0 ? t('calBelowZero') : amount(r.x * r.dilution) + (Number.isFinite(r.half) ? ` ± ${round2(r.half * r.dilution)}` : '');
+    const check = r.off !== undefined && r.off !== null ? `${Math.abs(r.off) < 0.05 ? '' : r.off < 0 ? '−' : '+'}${fixed(Math.abs(r.off), 1)}%` : sample && r.x > 0 ? result.limit && r.x < result.limit.lod ? '< LOD' : r.outside ? t('calSide_' + r.outside) : '' : '';
+    return el('tr', { className: r.role === 'off' ? 'out' : '' }, el('td', {}, r.run.name), cell(role, false), cell(r.role === 'standard' ? conc : null), cell(r.role === 'sample' ? dilution : null),
+      cell(r.a.peak ? fixed(r.a.peak.t, 3) : '–'), cell(r.role === 'off' ? null : area(r.a, cal.target, 'area', t(cal.by))), ...(IS ? [cell(r.role === 'off' ? null : area(r.b, cal.internal, 'is', t('calIsArea')))] : []),
+      el('td', { className: `n${sample ? ' result' : ' dim'}` }, value), el('td', { className: `n${sample && check ? ' warn' : ''}` }, check));
+  }));
+  if (focus) { const e = $('calRows').querySelector(`[data-k="${focus}"]`); e?.focus(); if (e?.select) e.select(); }
+  $('calGroups').hidden = !result.groups.length;
+  $('calGroups').replaceChildren(...result.groups.map((g) => el('li', {}, t('calMean', { name: g.name, n: g.n, v: g.x > 0 ? `${amount(g.x * g.dilution)}${Number.isFinite(g.half) ? ` ± ${round2(g.half * g.dilution)}` : ''} ${u}` : t('calBelowZero') }))));
+  $('calNotes').hidden = !result.notes.length;
+  $('calNotes').replaceChildren(...result.notes.map((n) => el('li', {}, t(...n))));
+  const f = result.fit;
+  $('calSave').disabled = $('calFigure').disabled = !f;
+  $('calChart').innerHTML = ''; $('calLine').replaceChildren();
+  if (!f) return;
+  const d = dark(), W = Math.max(260, $('calChart').clientWidth), H = Math.round(Math.min(420, Math.max(260, W * 0.68)));
+  $('calChart').innerHTML = curveSvg(result, { W, H, font: 13, line: 1.6, ink: d ? '#efefef' : '#191919', dim: d ? '#9c9c9c' : '#666', rule: d ? '#2f2f2f' : '#e6e6e6', surface: d ? '#191919' : '#fff', colors: d ? Figure.DARK : Figure.LIGHT, grid: true, legend: true, family: 'Segoe UI, system-ui, sans-serif' }).svg;
+  if (result.limit) $('calLine').append(el('li', {}, t('calLimits', { a: round2(result.limit.lod), b: round2(result.limit.loq), u })));
+  $('calLine').append(el('li', {}, t('calInterval')));
+}
+$('calOpen').onclick = () => { cal.on = true; renderCal(); };
+$('calBy').onchange = () => { cal.by = $('calBy').value; renderCal(); };
+$('calWeight').onchange = () => { cal.weight = Number($('calWeight').value); renderCal(); };
+$('calUnit').onchange = () => { cal.unit = $('calUnit').value.trim(); calSoon(); };
+$('calMargin').onchange = () => { const v = decimal($('calMargin').value); if (v > 0) cal.margin = Math.min(5, v); calSoon(); };
+$('calFigure').onclick = () => openExport('curve');
+$('calSave').onclick = () => {
+  const r = calibrate(), f = r.fit, u = cal.unit ? ` (${cal.unit})` : '', n = (v, d = 6) => (v === null || v === undefined || !Number.isFinite(v) ? '' : Number(v.toPrecision(d)));
+  download(t('outCal'), Kit.toCsv([
+    [t('calTarget'), targetName(cal.target)], [t('calInternal'), cal.internal ? targetName(cal.internal) : t('calNone')], [t('calWeight'), t('weight_' + cal.weight)], [t('calSlope'), n(f.b)], [t('calIntercept'), n(f.a)], ['R²', n(f.r2)], ['n', f.n],
+    ...(r.limit ? [[`LOD${u}`, n(r.limit.lod, 4)], [`LOQ${u}`, n(r.limit.loq, 4)]] : []), [''],
+    [t('run'), t('calUse'), `${t('conc')}${u}`, t('calDilution'), t('time'), t(cal.by), ...(cal.internal ? [t('calIsArea')] : []), t('calTyped'), t('calSignal'), `${t('calResult')}${u}`, `${t('calHalf')}${u}`, t('calOff'), t('calRemark')],
+    ...r.rows.filter((q) => q.role !== 'off').map((q) => { const s = q.role === 'sample'; return [q.run.name, t('role_' + q.role), s ? '' : n(q.conc), s ? n(q.dilution) : '', n(q.a.peak?.t, 5), n(q.a.value), ...(cal.internal ? [n(q.b.value)] : []), q.a.typed !== null || (q.b?.typed ?? null) !== null ? t('yes') : '', n(q.y),
+      s ? n(q.x * q.dilution) : n(q.back), s ? n(q.half * q.dilution, 3) : '', s ? '' : n(q.off, 3), s && q.outside ? t('calSide_' + q.outside) : '']; }),
+    ...r.groups.map((g) => [t('calMeanRow', { name: g.name, n: g.n }), t('role_sample'), '', n(g.dilution), '', '', ...(cal.internal ? [''] : []), '', '', n(g.x * g.dilution), n(g.half * g.dilution, 3), '', '']),
+  ], lang));
+};
+$('exampleCal').onclick = () => {
+  const x = Example.calibration(lang);
+  for (const r of x.runs) { r.spectra = []; addRun(r); }
+  exampleOpen = true; message = ['exampleCalOpen']; look.mode = 'stack'; range = { from: 2.8, to: 5.8 };
+  const make = (g) => pickTarget({ signal: 'FID', slice: null, unit: 'pA', ...g });
+  Object.assign(cal, { on: true, target: make(x.target), internal: make(x.internal), unit: 'mg/L' });
+  const second = make(x.second);
+  runs.forEach((run, i) => { const standard = i < x.conc.length; Object.assign(calRow(run), { role: standard ? 'standard' : 'sample', dilution: standard ? 1 : x.dilution[i - x.conc.length] }); if (standard) own(cal.conc, run).set(cal.target, x.conc[i]).set(second, x.conc[i] / 2); });
+  render();
+};
+function forgetCal() { Object.assign(cal, { on: false, targets: [], target: null, internal: null }); for (const m of [cal.rows, cal.typed, cal.conc]) m.clear(); }
+</script>
+<script>
+'use strict';
+// Last: everything is in place, so the program can begin.
+start();
+$('theme').addEventListener('change', render); // after kit.js has set the theme
+</script>
+</body>
+</html>
